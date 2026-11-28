@@ -457,4 +457,13 @@
 <string name="repair_qr">Scan its QR code</string>
 <string name="repair_wait">Looking for %1$s. Open Nearby on that device and accept the request. Your chat is kept.</string>
 <string name="repair_wrong_qr">This is not a fresh pairing code for this saved device. Show a new QR code on the same device. Your chat is unchanged.</string>
+    <string name="my_apps">My apps</string>
+    <string name="platform_android">Android</string>
+    <string name="platform_windows">Windows</string>
+    <string name="platform_android_windows">Android · Windows</string>
+    <string name="platform_windows_android">Windows · Android</string>
+    <string name="platform_windows_autocad">Windows (AutoCAD)</string>
+    <string name="about_contact_email">Contact by email</string>
+    <string name="about_facebook">Facebook page</string>
+    <string name="about_youtube">YouTube channel</string>
 </resources>
