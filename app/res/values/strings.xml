@@ -466,4 +466,5 @@
     <string name="about_contact_email">Contact by email</string>
     <string name="about_facebook">Facebook page</string>
     <string name="about_youtube">YouTube channel</string>
+    <string name="about_github">GitHub page</string>
 </resources>

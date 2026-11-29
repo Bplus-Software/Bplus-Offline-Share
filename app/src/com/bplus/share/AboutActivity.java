@@ -31,18 +31,26 @@ public class AboutActivity extends Activity {
         box.addView(prayer);
 
         box.addView(Ui.secHead(this, getString(R.string.my_apps)));
-        box.addView(Ui.setRow(this, "B+ Media Player", getString(R.string.platform_windows_android), null));
-        box.addView(Ui.setRow(this, "B+ Offline Share", getString(R.string.platform_android_windows), null));
-        box.addView(Ui.setRow(this, "B+ Windows Tweaks", getString(R.string.platform_windows), null));
-        box.addView(Ui.setRow(this, "B+ CAD Tools", getString(R.string.platform_windows_autocad), null));
+        addAppRow(box, "B+ Media Player", getString(R.string.platform_windows_android), "https://github.com/Bplus-Software/Bplus-media-player");
+        addAppRow(box, "B+ Offline Share", getString(R.string.platform_android_windows), "https://github.com/Bplus-Software/Bplus-Offline-Share");
+        addAppRow(box, "B+ Windows Tweaks", getString(R.string.platform_windows), "https://github.com/Bplus-Software/Bplus-windows-tweaks");
+        addAppRow(box, "B+ CAD Tools", getString(R.string.platform_windows_autocad), "https://github.com/Bplus-Software/Bplus-Cad-Tools");
+        addAppRow(box, "B+ Downloader", getString(R.string.platform_android), "https://github.com/Bplus-Software/Bplus-Downloader");
 
         addLinkButton(box, getString(R.string.about_contact_email), "mailto:basem.sadoun@gmail.com");
         addLinkButton(box, getString(R.string.about_facebook), "https://www.facebook.com/share/1Dc1WUNHUF/");
         addLinkButton(box, getString(R.string.about_youtube), "https://youtube.com/@basem.sadoun");
+        addLinkButton(box, getString(R.string.about_github), "https://github.com/Bplus-Software");
 
         TextView end = Ui.t(this, "", 12, Ui.dim, App.cairoSB);
         Ui.pad(end, 22, 8, 22, 24, this);
         box.addView(end);
+    }
+
+    private void addAppRow(LinearLayout box, String name, String platforms, String url) {
+        LinearLayout row = Ui.setRow(this, name, platforms, "›");
+        row.setOnClickListener(v -> openExternal(url));
+        box.addView(row);
     }
 
     private void addLinkButton(LinearLayout box, String label, String url) {
@@ -56,9 +64,9 @@ public class AboutActivity extends Activity {
 
     private void openExternal(String url) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            i.addCategory(Intent.CATEGORY_BROWSABLE);
-            startActivity(i);
+            // No CATEGORY_BROWSABLE: email apps handle mailto: without it, and
+            // browsers handle https: either way. The toast stays as fallback.
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, getString(R.string.link_open_failed), Toast.LENGTH_SHORT).show();
         }
