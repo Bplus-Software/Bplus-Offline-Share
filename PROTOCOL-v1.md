@@ -27,7 +27,7 @@ Peer/local token means a token matching the receiver's local token or one in its
 
 ## Known limitations
 
-No mutual identity confirmation, token rotation, encrypted transport, authenticated sender binding, mDNS discovery, transfer resume, or file-level integrity check. These should be designed as a protocol v2 before broad untrusted-network use. Chat/file history copies skip threads that already exist locally rather than merge them.
+No mutual identity confirmation, token rotation, encrypted transport, authenticated sender binding, transfer resume, or file-level integrity check. Paired-peer mDNS rediscovery with token-verified address adoption was added in 1.0.32 (see PROTOCOL-v2-SYNC.md); before that, a network change froze the stored peer address until manual re-pairing. The remaining gaps should be designed as a protocol v2 before broad untrusted-network use. Chat/file history copies skip threads that already exist locally rather than merge them.
 
 ## 1.1.0 nearby extension
 
