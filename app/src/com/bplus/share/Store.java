@@ -101,6 +101,18 @@ public class Store {
     public static synchronized void receiveFileJobAtomic(String from,String job,String wire,String key,JSONObject msg,JSONObject metadata)throws Exception{if(peerById(from)==null)throw new java.io.IOException("Device no longer paired");JSONArray t=thread(from);msg.put("id",UUID.randomUUID().toString());t.put(msg);SharedPreferences.Editor edit=p.edit().putString("thread_"+from,t.toString()).putString(FileReceiveJobs.slot(from,job),metadata.toString());if(!wire.isEmpty()){JSONObject receipt=new JSONObject().put("key",key).put("kind","file").put("uri",msg.getString("uri")).put("status","received");edit.putString(Recall.ledger(from,wire),receipt.toString());}if(!edit.commit())throw new java.io.IOException("File receipt save failed");}
     public static synchronized void receiveAtomic(String from,String wire,JSONObject msg,JSONObject receipt)throws Exception{if(peerById(from)==null)throw new java.io.IOException("Device no longer paired");JSONArray t=thread(from);msg.put("id",UUID.randomUUID().toString());t.put(msg);if(!p.edit().putString("thread_"+from,t.toString()).putString(Recall.ledger(from,wire),receipt.toString()).commit())throw new java.io.IOException("Message save failed");}
     public static synchronized void refreshProfile(String id,JSONObject profile)throws Exception{JSONObject peer=peerById(id);if(peer==null)return;if(!id.equals(profile.optString("id")))throw new java.io.IOException("Wrong profile identity");boolean changed=false;for(String field:new String[]{"name","username","device"}){String value=profile.optString(field);if(value.length()>(field.equals("username")?40:80))throw new java.io.IOException("Profile too large");if(!peer.optString(field).equals(value)){peer.put(field,value);changed=true;}}if(profile.has("photo")){PhotoSync.validate(profile);Profile.clean(profile);String photo=profile.optString("photo");if(!peer.optString("photo").equals(photo)){peer.put("photo",photo);changed=true;}peer.put("photoHash",PhotoSync.hash(photo));}if(changed){upsertPeer(peer);TransferService.changed(id);}}
+    /** 1.0.32: a paired peer proved its token from a new LAN address; adopt the address so pairing survives network changes. */
+    public static synchronized boolean adoptDrift(String id,String senderToken,String ip){
+        if(id==null||id.isEmpty()||senderToken==null||senderToken.isEmpty()||ip==null)return false;
+        if(!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}"))return false;
+        JSONObject peer=peerById(id);
+        if(peer==null||!senderToken.equals(peer.optString("token")))return false;
+        if(ip.equals(peer.optString("ip")))return true;
+        try{peer.put("ip",ip);peer.put("lastSeen",System.currentTimeMillis());upsertPeer(peer);}catch(Exception e){return false;}
+        try{TransferService.changed(id);}catch(Exception ignored){}
+        return true;
+    }
+
     // ---- groups: [{id,name,members:[peerId]}] ----
     public static JSONArray groups() {
         try { return new JSONArray(get("groups", "[]")); } catch (Exception e) { return new JSONArray(); }

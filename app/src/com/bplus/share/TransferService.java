@@ -76,7 +76,7 @@ public class TransferService extends Service {
         if(!bound){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return;}
         startServer();
         startAutosendWatcher();
-        Outbox.start();Unpair.start();LocalGroups.start();
+        Outbox.start();Unpair.start();LocalGroups.start();PeerRediscovery.start(this);
     }
 
     private Notification buildNotification(String title, String text) {
@@ -97,7 +97,7 @@ public class TransferService extends Service {
         running = false;
         main.removeCallbacksAndMessages(null);autoPool.shutdownNow();JSONArray ap=Store.peers();for(int n=0;n<ap.length();n++){JSONObject p=ap.optJSONObject(n);if(p!=null)Net.cancelAuto(p.optString("id"));}
         try { if (server != null) server.close(); } catch (Exception ignored) {}
-        Outbox.stop();
+        Outbox.stop();PeerRediscovery.stop();
         pool.shutdownNow();stopForeground(STOP_FOREGROUND_REMOVE);self = null;
         super.onDestroy();
     }
@@ -200,8 +200,8 @@ public class TransferService extends Service {
                 if(!method.equals("POST")||len<0||len>2048){err(out,400);return;}
                 try{JSONObject request=new JSONObject(new String(readBody(in,len),"UTF-8"));json(out,Recall.handle(request,s.getInetAddress().getHostAddress(),uri->eraseReceived(uri)));JSONObject ev=new JSONObject();ev.put("from",request.optString("from"));emit("msg",ev);}catch(Exception denied){err(out,403);}
             } else if (path.startsWith("/recv")) {
-                if (!peerTokenOk(q.get("token")) || !Nearby.knownAddress(s.getInetAddress().getHostAddress())) { err(out, 403); return; }
                 String from=q.getOrDefault("from", ""),wire=q.getOrDefault("wire",""),receiptKey=q.getOrDefault("key",""),job=q.getOrDefault("job","");boolean tracked=!wire.isEmpty();
+                if (!peerTokenOk(q.get("token")) || !(Nearby.knownAddress(s.getInetAddress().getHostAddress())||(tracked&&Store.adoptDrift(from,q.getOrDefault("senderToken",""),s.getInetAddress().getHostAddress())))) { err(out, 403); return; }
                 String name=URLDecoder.decode(q.getOrDefault("name","file"),"UTF-8");if(len<0){err(out,400);return;}boolean reserved=false;
                 if(tracked){Recall.authenticate(Store.peerById(from),s.getInetAddress().getHostAddress(),q.get("senderToken"));if(!Recall.valid(wire)||!Recall.valid(receiptKey)){err(out,400);return;}}
                 if(!job.isEmpty()){JSONObject bound=Store.peerById(from);if(bound==null||!Store.token().equals(q.get("token"))||!s.getInetAddress().getHostAddress().equals(bound.optString("ip"))){err(out,403);return;}String state;try{state=FileReceiveJobs.begin(from,job,name,len,wire,receiptKey);}catch(Exception invalid){err(out,400);return;}if(state.equals("busy")){err(out,409);return;}if(state.equals("duplicate")){byte[] discard=new byte[65536];long remaining=len;while(remaining>0){int n=in.read(discard,0,(int)Math.min(discard.length,remaining));if(n<0)throw new IOException("Incomplete duplicate");remaining-=n;}json(out,new JSONObject().put("duplicate",true));return;}reserved=true;}
@@ -212,11 +212,12 @@ public class TransferService extends Service {
                  JSONObject senderPeer=Store.peerById(from);Alerts.message(senderPeer==null?getString(R.string.unknown_sender):senderPeer.optString("name"),msg);JSONObject ev=new JSONObject().put("from",from).put("name",name);emit("recv-file",ev);json(out,new JSONObject().put("duplicate",false));
                 }finally{if(reserved)FileReceiveJobs.end(from,job);}
             } else if (path.startsWith("/msg")) {
-                if (!peerTokenOk(q.get("token")) || !Nearby.knownAddress(s.getInetAddress().getHostAddress())) { err(out, 403); return; }
                 byte[] body = readBody(in, len);
                 JSONObject m = new JSONObject(new String(body, "UTF-8"));
+                String from = m.optString("from", ""),wire=m.optString("wire"),receiptKey=m.optString("key");boolean tracked=!wire.isEmpty();
+                if (!peerTokenOk(q.get("token")) || !(Nearby.knownAddress(s.getInetAddress().getHostAddress())||(tracked&&Store.adoptDrift(from,m.optString("senderToken",""),s.getInetAddress().getHostAddress())))) { err(out, 403); return; }
                 if (m.optString("text", "").isEmpty()) { ok(out); return; }
-                String from = m.optString("from", ""),wire=m.optString("wire"),receiptKey=m.optString("key");boolean tracked=!wire.isEmpty();if(tracked){Recall.authenticate(Store.peerById(from),s.getInetAddress().getHostAddress(),m.optString("senderToken"));if(!Recall.valid(wire)||!Recall.valid(receiptKey)){err(out,400);return;}if(Recall.exists(from,wire,receiptKey)){ok(out);return;}Recall.received(from,wire,receiptKey,"text","");}
+                if(tracked){Recall.authenticate(Store.peerById(from),s.getInetAddress().getHostAddress(),m.optString("senderToken"));if(!Recall.valid(wire)||!Recall.valid(receiptKey)){err(out,400);return;}if(Recall.exists(from,wire,receiptKey)){ok(out);return;}Recall.received(from,wire,receiptKey,"text","");}
                 JSONObject msg = new JSONObject();
                 msg.put("kind", "text"); msg.put("body", m.optString("text", ""));if(tracked)msg.put("wireId",wire);
                 msg.put("me", false); msg.put("ts", System.currentTimeMillis()); msg.put("state", "received");
