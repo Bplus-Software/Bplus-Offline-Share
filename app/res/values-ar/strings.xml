@@ -260,6 +260,9 @@
     <string name="send_selected_items">إرسال الرسائل والملفات المحددة</string>
     <string name="send_items_confirm">إرسال نسخ من %1$d عناصر محددة إلى %2$s؟ تبقى النسخة الأصلية هنا.</string>
     <string name="send_items_result">تم إرسال %1$d من %2$d عناصر محددة.</string>
+    <string name="send_text_queued">الرسالة في قائمة الانتظار وستُرسَل عندما يصبح الجهاز متاحًا.</string>
+    <string name="send_text_failed">تعذرت إضافة الرسالة إلى قائمة الانتظار.</string>
+    <string name="capture_not_sent_unpaired">الجهاز لم يعد مقترنًا. لم يتم إرسال الالتقاط.</string>
 <string name="delete_one_short">حذف هذا الملف من الهاتف نهائيًا؟ لا يمكن التراجع. لا تتأثر الأجهزة الأخرى.</string>
 <string name="delete_many_short">حذف هذه الملفات (%1$d) من الهاتف نهائيًا؟ لا يمكن التراجع. لا تتأثر الأجهزة الأخرى.</string>
 <string name="delete_summary">تم الحذف: %1$d. لم يُحذف: %2$d.</string>

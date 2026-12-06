@@ -101,7 +101,9 @@ public class Net {
     }
 
     private static final ThreadLocal<String> receivedUri=new ThreadLocal<>();
+    private static final ThreadLocal<String> receivedName=new ThreadLocal<>();
     public static String receivedUri(){return receivedUri.get();}
+    public static String receivedName(){return receivedName.get();}
 
     // pull a file from a sender's batch
     public static boolean download(String ip, int port, String token, String batch, int idx,
@@ -123,7 +125,7 @@ public class Net {
             }
             in.close();
             if(done!=size)throw new IOException("Incomplete transfer");
-            target.complete();receivedUri.set(target.uri.toString());
+            target.complete();receivedUri.set(target.uri.toString());receivedName.set(target.name);
             return true;
         } catch (Exception e) { if(target!=null)target.abort();return false; }
     }

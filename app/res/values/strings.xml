@@ -260,6 +260,9 @@
     <string name="send_selected_items">Send selected messages/files</string>
     <string name="send_items_confirm">Send %1$d selected items as copies to %2$s? Originals stay here.</string>
     <string name="send_items_result">Sent %1$d of %2$d selected items.</string>
+    <string name="send_text_queued">The message is queued and will send when the device is reachable.</string>
+    <string name="send_text_failed">The message could not be queued.</string>
+    <string name="capture_not_sent_unpaired">Device no longer paired. Capture not sent.</string>
 <string name="delete_one_short">Delete this file from your phone? This cannot be undone. Other phones are unchanged.</string>
 <string name="delete_many_short">Delete these %1$d files from your phone? This cannot be undone. Other phones are unchanged.</string>
 <string name="delete_summary">Deleted: %1$d. Not deleted: %2$d.</string>

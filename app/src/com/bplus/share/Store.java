@@ -23,9 +23,9 @@ public class Store {
     public static synchronized void saveLocalProfile(String name,String email,String phone,boolean showEmail,boolean showPhone)throws java.io.IOException{if(!p.edit().putString("profileName",name).putString("profileEmail",email).putString("profilePhone",phone).putString("shareProfileEmail",showEmail?"1":"0").putString("shareProfilePhone",showPhone?"1":"0").commit())throw new java.io.IOException("Profile save failed");}
 
     public static String get(String k, String def) { return p.getString(k, def); }
-    public static void set(String k, String v) { p.edit().putString(k, v).apply(); }
+    public static void set(String k, String v) { p.edit().putString(k, v).commit(); }
     public static int getInt(String k, int def) { return p.getInt(k, def); }
-    public static void setInt(String k, int v) { p.edit().putInt(k, v).apply(); }
+    public static void setInt(String k, int v) { p.edit().putInt(k, v).commit(); }
 
     public static String deviceName() { return get("deviceName", android.os.Build.MODEL); }
     public static String token() { return get("sessionToken", ""); }
