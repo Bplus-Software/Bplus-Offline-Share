@@ -42,7 +42,7 @@ public class ChatActivity extends Activity {
         Ui.applyLocale(this);
         Ui.applyTheme(this);
         peerId = getIntent().getStringExtra("peer");
-        capture=new CameraCapture(this,(uri,name,size)->exec.execute(()->{JSONObject current=Store.peerById(peerId);if(current!=null)TransferService.sendToPeer(current,uri,name,size);runOnUiThread(this::renderThread);}),b);
+        capture=new CameraCapture(this,(uri,name,size)->exec.execute(()->{JSONObject current=Store.peerById(peerId);if(current!=null){TransferService.sendToPeer(current,uri,name,size);}else{try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}runOnUiThread(()->android.widget.Toast.makeText(this,R.string.capture_not_sent_unpaired,1).show());}runOnUiThread(this::renderThread);}),b);
         peer = Store.listedPeer(peerId);
         if(peer==null){finish();return;}selection=new FileSelection(this,peerId,this::refreshSelection);
 
