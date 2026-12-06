@@ -30,13 +30,6 @@ public class AboutActivity extends Activity {
         Ui.pad(prayer, 22, 8, 22, 16, this);
         box.addView(prayer);
 
-        box.addView(Ui.secHead(this, getString(R.string.my_apps)));
-        addAppRow(box, "B+ Media Player", getString(R.string.platform_windows_android), "https://github.com/Bplus-Software/Bplus-media-player");
-        addAppRow(box, "B+ Offline Share", getString(R.string.platform_android_windows), "https://github.com/Bplus-Software/Bplus-Offline-Share");
-        addAppRow(box, "B+ Windows Tweaks", getString(R.string.platform_windows), "https://github.com/Bplus-Software/Bplus-windows-tweaks");
-        addAppRow(box, "B+ CAD Tools", getString(R.string.platform_windows_autocad), "https://github.com/Bplus-Software/Bplus-Cad-Tools");
-        addAppRow(box, "B+ Downloader", getString(R.string.platform_android), "https://github.com/Bplus-Software/Bplus-Downloader");
-
         addLinkButton(box, getString(R.string.about_contact_email), "mailto:basem.sadoun@gmail.com");
         addLinkButton(box, getString(R.string.about_facebook), "https://www.facebook.com/share/1Dc1WUNHUF/");
         addLinkButton(box, getString(R.string.about_youtube), "https://youtube.com/@basem.sadoun");
@@ -45,12 +38,6 @@ public class AboutActivity extends Activity {
         TextView end = Ui.t(this, "", 12, Ui.dim, App.cairoSB);
         Ui.pad(end, 22, 8, 22, 24, this);
         box.addView(end);
-    }
-
-    private void addAppRow(LinearLayout box, String name, String platforms, String url) {
-        LinearLayout row = Ui.setRow(this, name, platforms, "›");
-        row.setOnClickListener(v -> openExternal(url));
-        box.addView(row);
     }
 
     private void addLinkButton(LinearLayout box, String label, String url) {
