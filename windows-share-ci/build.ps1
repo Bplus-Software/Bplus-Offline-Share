@@ -5,21 +5,16 @@ Get-ChildItem .\app\test\test*.js | ForEach-Object { & node $_.FullName; Check-E
 
 & npm ci --ignore-scripts --no-audit --no-fund
 Check-Exit 'pinned build dependencies'
-$nsisSetup = Join-Path $PWD 'nsis-tool.exe'
-$nsisHash = '38d49f8fe09b1c332b01d0940e57b7258f4447733643273a01c59959ad9d3b0a'
-$verified = $false
-foreach ($mirror in @('phoenixnap', 'netix')) {
-  try {
-    Invoke-WebRequest -UseBasicParsing -TimeoutSec 45 -Uri "https://$mirror.dl.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11-setup.exe" -OutFile $nsisSetup
-    if ((Get-FileHash $nsisSetup).Hash -ieq $nsisHash) { $verified = $true; break }
-    Write-Host "NSIS mirror $mirror returned different bytes; not running them."
-  } catch { Write-Host "NSIS mirror $mirror did not complete." }
-}
-if (!$verified) { throw 'No direct mirror provided the pinned NSIS setup bytes' }
+$nsisBundle = Join-Path $PWD 'nsis-build-tools.7z'
+Invoke-WebRequest -UseBasicParsing -TimeoutSec 90 -Uri 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' -OutFile $nsisBundle
+if ((Get-FileHash $nsisBundle).Hash -ine '9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa') { throw 'NSIS bundle checksum mismatch' }
 $nsisDir = Join-Path $env:RUNNER_TEMP 'nsis-share-build'
-$p = Start-Process -FilePath $nsisSetup -ArgumentList "/S /D=$nsisDir" -Wait -PassThru
-if ($p.ExitCode -ne 0) { throw 'NSIS setup failed' }
-$nsis = Join-Path $nsisDir 'makensis.exe'
+$sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+if (!$sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
+& $sevenZip x $nsisBundle "-o$nsisDir" -y | Out-Null
+Check-Exit 'extract NSIS bundle'
+$env:NSISDIR = $nsisDir
+$nsis = Join-Path $nsisDir 'Bin\makensis.exe'
 if (!(Test-Path $nsis)) { throw 'NSIS binary missing' }
 Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-x64.zip' -OutFile electron.zip
 $expected = (Get-Content .\electron-win.sha256).Trim()
