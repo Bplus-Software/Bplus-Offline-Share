@@ -6,8 +6,16 @@ Get-ChildItem .\app\test\test*.js | ForEach-Object { & node $_.FullName; Check-E
 & npm ci --ignore-scripts --no-audit --no-fund
 Check-Exit 'pinned build dependencies'
 $nsisSetup = Join-Path $PWD 'nsis-tool.exe'
-Invoke-WebRequest -UseBasicParsing -Uri 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11-setup.exe' -OutFile $nsisSetup
-if ((Get-FileHash $nsisSetup).Hash -ine '38d49f8fe09b1c332b01d0940e57b7258f4447733643273a01c59959ad9d3b0a') { throw 'NSIS setup checksum mismatch' }
+$nsisHash = '38d49f8fe09b1c332b01d0940e57b7258f4447733643273a01c59959ad9d3b0a'
+$verified = $false
+foreach ($mirror in @('phoenixnap', 'netix')) {
+  try {
+    Invoke-WebRequest -UseBasicParsing -TimeoutSec 45 -Uri "https://$mirror.dl.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11-setup.exe" -OutFile $nsisSetup
+    if ((Get-FileHash $nsisSetup).Hash -ieq $nsisHash) { $verified = $true; break }
+    Write-Host "NSIS mirror $mirror returned different bytes; not running them."
+  } catch { Write-Host "NSIS mirror $mirror did not complete." }
+}
+if (!$verified) { throw 'No direct mirror provided the pinned NSIS setup bytes' }
 $nsisDir = Join-Path $env:RUNNER_TEMP 'nsis-share-build'
 $p = Start-Process -FilePath $nsisSetup -ArgumentList "/S /D=$nsisDir" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw 'NSIS setup failed' }
