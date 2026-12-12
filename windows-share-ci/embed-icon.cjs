@@ -1,0 +1,14 @@
+const fs = require('node:fs');
+const r = require('resedit');
+const target = 'dist/win-unpacked/bplus-share.exe';
+const exe = r.NtExecutable.from(fs.readFileSync(target));
+const res = r.NtExecutableResource.from(exe);
+const ico = r.Data.IconFile.from(fs.readFileSync('build/icon.ico'));
+const group = res.entries.find(e => e.type === 14);
+if (!group || ico.icons.length !== 5) throw Error('Missing required packaged icon frames or EXE icon group');
+r.Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, ico.icons.map(i=>i.data));
+res.outputResource(exe);
+fs.writeFileSync(target, Buffer.from(exe.generate()));
+const unpacked = r.NtExecutableResource.from(r.NtExecutable.from(fs.readFileSync(target)));
+const frames = r.Resource.IconGroupEntry.fromEntries(unpacked.entries)[0].getIconItemsFromEntries(unpacked.entries);
+if (frames.map(f => f.width || 256).sort((a,b)=>a-b).join(',') !== '16,24,32,48,256') throw Error('Incorrect EXE icon frames');

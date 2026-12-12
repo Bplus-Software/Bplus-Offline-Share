@@ -1,0 +1,11 @@
+{
+  "name": "bplus-share",
+  "version": "1.0.34",
+  "description": "B+ Share for Windows - pairs with B+ Offline Share on Android",
+  "main": "main.js",
+  "author": "Bplus Software",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}
