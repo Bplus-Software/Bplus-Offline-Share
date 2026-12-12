@@ -37,7 +37,7 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
     private ProgressBar[] bars;
     private TextView[] marks;
     private long[] done;
-    private long totalBytes, finishedBytes;
+    private long totalBytes;
     private int state; // 0 scan, 1 connecting, 2 receiving, 3 done, 4 paired
 
     @Override protected void onCreate(Bundle b) {
@@ -311,36 +311,53 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
     private void downloadAll(String ip, int port, String token, String batch) {
         exec.execute(() -> {
             int n = files.length();
+            int savedCount = 0;
+            long savedBytes = 0;
             for (int i = 0; i < n; i++) {
+                final int idx = i;
+                boolean saved = false;
                 try {
                     JSONObject f = files.getJSONObject(i);
                     String name = f.getString("name");
                     long size = f.getLong("size");
-                    final int idx = i;
-                    boolean ok = Net.download(ip, port, token, batch, i, name, size, this, (d, tot) -> {
-                        done[idx] = d;
+                    saved = Net.download(ip, port, token, batch, i, name, size, this, (d, tot) -> {
                         main.post(() -> {
+                            if (isDestroyed() || isFinishing()) return;
+                            done[idx] = d;
                             if (bars[idx] != null) bars[idx].setProgress((int) (1000 * d / Math.max(1, tot)));
                             if (marks[idx] != null) marks[idx].setText((int) (100 * d / Math.max(1, tot)) + "%");
                             updateOverall();
                         });
                     });
-                    if (ok) {
-                        finishedBytes += size;
+                    if (saved) {
+                        savedCount++;
+                        savedBytes += size;
                         JSONObject msg = new JSONObject();
                         msg.put("kind", "file"); msg.put("name", Net.receivedName()); msg.put("size", size);
                         msg.put("uri",Net.receivedUri());msg.put("mime",Save.mime(Net.receivedName()));
                         msg.put("me", false); msg.put("ts", System.currentTimeMillis()); msg.put("state", "received");
                         Store.addMsg(peerId, msg);
                         main.post(() -> {
+                            if (isDestroyed() || isFinishing()) return;
+                            done[idx] = size;
+                            if (bars[idx] != null) bars[idx].setProgress(1000);
                             if (marks[idx] != null) { marks[idx].setText("✓"); marks[idx].setTextColor(Ui.green); }
                             updateOverall();
                         });
                     }
                 } catch (Exception ignored) {}
+                if (!saved) main.post(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    done[idx] = 0;
+                    if (bars[idx] != null) bars[idx].setProgress(0);
+                    if (marks[idx] != null) marks[idx].setText(R.string.batch_file_failed);
+                    updateOverall();
+                });
             }
             batchDone(ip, port, token, batch);
-            main.post(this::showDone);
+            final int count = savedCount;
+            final long bytes = savedBytes;
+            main.post(() -> { if (!isDestroyed() && !isFinishing()) showDone(count, n, bytes); });
         });
     }
 
@@ -349,12 +366,13 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
             java.net.HttpURLConnection h = (java.net.HttpURLConnection)
                     new java.net.URL("http://" + ip + ":" + port + "/batchdone?token=" + token + "&batch=" + batch).openConnection();
             h.setConnectTimeout(5000);
-            h.getResponseCode();
+            h.setReadTimeout(5000);
+            try { h.getResponseCode(); } finally { h.disconnect(); }
         } catch (Exception ignored) {}
     }
 
     private void updateOverall() {
-        long d = finishedBytes;
+        long d = 0;
         for (long x : done) d += x;
         int pct = (int) (100 * d / Math.max(1, totalBytes));
         if (overallPct != null) overallPct.setText(pct + "%");
@@ -362,21 +380,25 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         if (overallSub != null) overallSub.setText(Ui.fmtSize(d) + " / " + Ui.fmtSize(totalBytes));
     }
 
-    private void showDone() {
+    private void showDone(int saved, int offered, long savedBytes) {
         state = 3;
         container.removeAllViews();
         LinearLayout wrap = Ui.col(this);
         wrap.setGravity(Gravity.CENTER);
-        TextView check = Ui.t(this, "✓", 44, Ui.green, App.cairoB);
+        boolean allSaved = offered > 0 && saved == offered;
+        int ink = allSaved ? Ui.green : Ui.accent;
+        TextView check = Ui.t(this, allSaved ? "✓" : "!", 44, ink, App.cairoB);
         check.setGravity(Gravity.CENTER);
-        check.setBackground(Ui.round(Color.argb(30, Color.red(Ui.green), Color.green(Ui.green), Color.blue(Ui.green)), 48, this));
+        check.setBackground(Ui.round(Color.argb(30, Color.red(ink), Color.green(ink), Color.blue(ink)), 48, this));
         wrap.addView(check, Ui.lp(Ui.dp(this, 96), Ui.dp(this, 96)));
-        TextView t = Ui.t(this, getString(R.string.done_title), 20, Ui.text, App.cairoB);
+        TextView t = Ui.t(this, getString(allSaved ? R.string.done_title : R.string.batch_incomplete), 20, Ui.text, App.cairoB);
         LinearLayout.LayoutParams tlp = Ui.lp(-2, -2);
         tlp.topMargin = Ui.dp(this, 20);
         wrap.addView(t, tlp);
-        int n = files != null ? files.length() : 0;
-        wrap.addView(Ui.t(this, getString(R.string.done_sub, n, Ui.fmtSize(totalBytes)), 13, Ui.dim, App.cairoSB));
+        TextView result = Ui.t(this, getString(R.string.batch_saved_count, saved, offered, Ui.fmtSize(savedBytes)), 13, Ui.dim, App.cairoSB);
+        result.setGravity(Gravity.CENTER);
+        Ui.pad(result, 20, 10, 20, 0, this);
+        wrap.addView(result);
         LinearLayout row = Ui.row(this);
         LinearLayout.LayoutParams rlp = Ui.lp(-2, -2);
         rlp.topMargin = Ui.dp(this, 34);

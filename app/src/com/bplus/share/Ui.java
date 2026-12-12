@@ -37,12 +37,13 @@ public class Ui {
 
     public static void applyLocale(Context c) {
         String lang = Store.get("lang", "system");
-        if ("system".equals(lang)) return;
-        java.util.Locale locale = new java.util.Locale(lang);
-        java.util.Locale.setDefault(locale);
-        Configuration cfg = c.getResources().getConfiguration();
-        cfg.setLocale(locale);
-        cfg.setLayoutDirection(locale);
+        android.os.LocaleList locales = "system".equals(lang)
+            ? android.content.res.Resources.getSystem().getConfiguration().getLocales()
+            : new android.os.LocaleList(new java.util.Locale(lang));
+        if (locales.isEmpty()) return;
+        java.util.Locale.setDefault(locales.get(0));
+        Configuration cfg = new Configuration(c.getResources().getConfiguration());
+        cfg.setLocales(locales);
         c.getResources().updateConfiguration(cfg, c.getResources().getDisplayMetrics());
     }
 

@@ -109,25 +109,35 @@ public class Net {
     public static boolean download(String ip, int port, String token, String batch, int idx,
                                    String name, long size, Context c, Progress pr) {
         receivedUri.remove();
-        Save.Target target=null;
+        receivedName.remove();
+        Save.Target target = null;
+        HttpURLConnection h = null;
         try {
-            HttpURLConnection h = open("GET", "http://" + ip + ":" + port + "/file?token=" + token + "&batch=" + batch + "&i=" + idx);
+            h = open("GET", "http://" + ip + ":" + port + "/file?token=" + token + "&batch=" + batch + "&i=" + idx);
             if (h.getResponseCode() != 200) return false;
-            InputStream in = new BufferedInputStream(h.getInputStream());
-            target=Save.create(c,name);
-            OutputStream out=target.out;
-            byte[] buf = new byte[65536];
-            long done = 0; int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                done += n;
-                if (pr != null) pr.onProgress(done, size);
+            try (InputStream in = new BufferedInputStream(h.getInputStream())) {
+                target = Save.create(c, name);
+                byte[] buf = new byte[65536];
+                long done = 0;
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    if (n > size - done) throw new IOException("Unexpected transfer size");
+                    target.out.write(buf, 0, n);
+                    done += n;
+                    if (pr != null) pr.onProgress(done, size);
+                }
+                if (done != size) throw new IOException("Incomplete transfer");
             }
-            in.close();
-            if(done!=size)throw new IOException("Incomplete transfer");
-            target.complete();receivedUri.set(target.uri.toString());receivedName.set(target.name);
+            target.complete();
+            receivedUri.set(target.uri.toString());
+            receivedName.set(target.name);
             return true;
-        } catch (Exception e) { if(target!=null)target.abort();return false; }
+        } catch (Exception e) {
+            if (target != null) target.abort();
+            return false;
+        } finally {
+            if (h != null) h.disconnect();
+        }
     }
 
     // push a file to a peer's inbox
