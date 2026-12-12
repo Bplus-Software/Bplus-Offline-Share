@@ -21,6 +21,7 @@ $BT/d8 --min-api 26 --lib $AJAR --output $OUT/dex $OUT/app-classes.jar $APP/libs
 # 5. add dex to apk
 cp $OUT/app-unaligned.apk $OUT/app-dex.apk
 cd $OUT/dex && zip -q -X $OUT/app-dex.apk classes.dex && cd -
+python3 "$APP/../tests/check-dex-glyphs.py" "$OUT/app-dex.apk"
 # 6. align + sign
 $BT/zipalign -f 4 $OUT/app-dex.apk $OUT/app-aligned.apk
 $BT/apksigner sign --ks ~/bplus-drop/bplus-share.keystore --ks-pass env:BPLUS_KEYSTORE_PASSWORD --out ~/bplus-drop/BplusShare.apk $OUT/app-aligned.apk
