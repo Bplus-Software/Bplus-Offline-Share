@@ -18,6 +18,7 @@ const { NearbyGate, MdnsAdvertiser, MdnsBrowser } = require('./src/nearbyGate');
 const cp = require('child_process');
 const { staleRunValues, legacyShortcutOwned } = require('./src/loginCleanup');
 const { createAutostartRepair } = require('./src/autostart');
+const { createVerifiedUpdate } = require('./src/verifiedUpdate');
 
 // 1.0.28: UI language for main-process chrome (tray, notifications, dialogs,
 // shell verb). The renderer picks app.js (Arabic, source of truth) or
@@ -58,7 +59,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.34';
+const VERSION = '1.0.36';
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -158,6 +159,8 @@ function ensureShellIntegration() {
   const sm = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
   const group = path.join(sm, 'Bplus Software');
   const local = process.env.LOCALAPPDATA;
+  const shortcutIcon = path.join(path.dirname(process.execPath), 'bplus-share-icon-1.0.35.ico');
+  const icon = fs.existsSync(shortcutIcon) ? shortcutIcon : process.execPath;
   function removeOwned(file) {
     try { if (legacyShortcutOwned(shell.readShortcutLink(file).target, local, process.execPath)) fs.unlinkSync(file); } catch (_) {}
   }
@@ -173,15 +176,18 @@ function ensureShellIntegration() {
       console.warn('[shell] Preserving unverified shortcut at canonical Start location');
     } else {
       const ok = shell.writeShortcutLink(lnk, exists ? 'update' : 'create', {
-        target: process.execPath, appUserModelId: 'com.bplus.share', description: 'B+ Offline Share', icon: process.execPath, iconIndex: 0
+        target: process.execPath, appUserModelId: 'com.bplus.share', description: 'B+ Offline Share', icon, iconIndex: 0
       });
       const verified = ok && shell.readShortcutLink(lnk);
-      if (!verified || String(verified.target).toLowerCase() !== process.execPath.toLowerCase() || String(verified.icon).toLowerCase() !== process.execPath.toLowerCase()) console.warn('[shell] Could not verify Start shortcut');
+      if (!verified || String(verified.target).toLowerCase() !== process.execPath.toLowerCase() || String(verified.icon).toLowerCase() !== icon.toLowerCase()) console.warn('[shell] Could not verify Start shortcut');
     }
   } catch (_) { console.warn('[shell] Could not read or write Start shortcut'); }
   try {
     const sendTo = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo', 'B+ Share.lnk');
-    if (!fs.existsSync(sendTo)) shell.writeShortcutLink(sendTo, 'create', { target: process.execPath, description: 'Send with B+ Share', icon: process.execPath, iconIndex: 0 });
+    const exists = fs.existsSync(sendTo);
+    if (!exists || legacyShortcutOwned(shell.readShortcutLink(sendTo).target, local, process.execPath)) {
+      shell.writeShortcutLink(sendTo, exists ? 'update' : 'create', { target: process.execPath, description: 'Send with B+ Share', icon, iconIndex: 0 });
+    }
   } catch (_) {}
   try {
     cp.execFile('reg', ['add', 'HKCU\\Software\\Classes\\*\\shell\\BplusShare', '/ve', '/d', tr('sendVerb'), '/f'], { windowsHide: true }, () => {});
@@ -796,7 +802,7 @@ app.whenReady().then(() => {
   ipcMain.handle('set-name', (e, name) => {
     const n = String(name || '').trim().slice(0, 60);
     if (!n) return { ok: false };
-    store.load().name = n; store.save();
+    if (!saveOption('name', n).ok) return { ok: false };
     return { ok: true, name: n };
   });
 
@@ -853,37 +859,53 @@ app.whenReady().then(() => {
       req.end(body);
     });
   });
+  function saveOption(key, value) {
+    const data = store.data;
+    const hadValue = Object.prototype.hasOwnProperty.call(data, key);
+    const previous = data[key];
+    data[key] = value;
+    try { store.save(); return { ok: true }; }
+    catch (error) {
+      if (hadValue) data[key] = previous; else delete data[key];
+      console.warn('Could not save setting ' + key, error.message);
+      return { ok: false };
+    }
+  }
   ipcMain.handle('set-autostart', (_e, on) => {
-    const previous = store.data.autostart;
-    store.data.autostart = !!on;
-    try { store.save(); } catch (e) { store.data.autostart = previous; throw e; }
+    if (!saveOption('autostart', !!on).ok) {
+      let effective = null;
+      try { effective = readWindowsAutostart()?.executableWillLaunchAtLogin ?? null; } catch (_) {}
+      return { ok: false, effective };
+    }
     return reconcileWindowsAutostart(!!on);
   });
   ipcMain.handle('get-autostart', () => {
     try { return readWindowsAutostart()?.executableWillLaunchAtLogin ?? null; } catch (_) { return null; }
   });
   // 1.0.21: start-with-Windows can launch straight into the tray.
-  ipcMain.handle('set-start-hidden', (e, on) => { store.data.startHidden = !!on; store.save(); return { ok: true }; });
+  ipcMain.handle('set-start-hidden', (e, on) => saveOption('startHidden', !!on));
   ipcMain.handle('get-language', () => LANG());
   ipcMain.handle('get-language-setting', () => SET_LANG());
   ipcMain.handle('set-language', (e, l) => {
-    store.data.language = (l === 'en' || l === 'ar') ? l : 'device'; store.save();
+    if (!saveOption('language', (l === 'en' || l === 'ar') ? l : 'device').ok) return { ok: false };
     if (tray) try { tray.setContextMenu(trayMenu()); } catch (_) {}
-    return { ok: true };
+    return { ok: true, language: LANG() };
   });
   ipcMain.handle('get-start-hidden', () => !(store && store.data.startHidden === false)); // 1.0.28: default ON
   // 1.0.22: developer mode shows diagnostic controls (default OFF).
-  ipcMain.handle('set-dev-mode', (e, on) => { store.data.devMode = !!on; store.save(); return { ok: true }; });
+  ipcMain.handle('set-dev-mode', (e, on) => saveOption('devMode', !!on));
 
   // ---- auto-update (GitHub releases; mirrors the Android ReleaseChoice rules)
   ipcMain.handle('get-include-test-versions', () => !!store.data.includeTestVersions);
-  ipcMain.handle('set-include-test-versions', (e, on) => { store.data.includeTestVersions = !!on; store.save(); return { ok: true }; });
-  ipcMain.handle('set-auto-retry', (e, on) => { store.data.autoRetrySends = !!on; store.save(); return { ok: true }; });
+  ipcMain.handle('set-include-test-versions', (e, on) => saveOption('includeTestVersions', !!on));
+  ipcMain.handle('set-auto-retry', (e, on) => saveOption('autoRetrySends', !!on));
   // 1.0.11: cache a successful check for 5 minutes (the unauthenticated
   // GitHub API allows 60/hour per source IP, often shared on home/mobile
   // networks), and on a 403/429 fall back to the releases Atom feed for the
   // test-versions channel (the feed is not on the API bucket).
   let updCache = { at: 0, tests: null, result: null };
+  const verifiedUpdate = createVerifiedUpdate();
+  let downloadInProgress = false;
   ipcMain.handle('update-check', async () => {
     const tests = !!store.data.includeTestVersions;
     if (updCache.result && updCache.tests === tests && Date.now() - updCache.at < 5 * 60 * 1000) return updCache.result;
@@ -926,6 +948,14 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.handle('update-download', async (e, info) => {
+    const trusted = updCache.result;
+    if (downloadInProgress || !trusted || trusted.status !== 'available' || updCache.tests !== !!store.data.includeTestVersions ||
+        info?.version !== trusted.version || info?.sha !== trusted.sha || info?.asset?.name !== UPD.exactAssetName(trusted.version) || info?.asset?.url !== trusted.asset.url) {
+      return { status: 'error', error: 'Check for updates again before downloading' };
+    }
+    downloadInProgress = true;
+    verifiedUpdate.clear();
+    info = trusted;
     try {
       const dir = path.join(app.getPath('userData'), 'updates');
       fs.mkdirSync(dir, { recursive: true });
@@ -935,15 +965,20 @@ app.whenReady().then(() => {
       send('update-progress', { stage: 'verifying' }); // 1.0.15: visible stage, not a silent pause
       const sha = await DLD.sha256File(d.path);
       if (sha !== String(info.sha || '').toLowerCase()) { try { fs.unlinkSync(d.path); } catch (_) {} return { status: 'error', error: 'SHA-256 mismatch (download discarded)' }; }
+      verifiedUpdate.record(d.path, sha);
       return { status: 'done', path: d.path, sha };
     } catch (e) { return { status: 'error', error: String(e.message || e) }; }
+    finally { downloadInProgress = false; }
   });
   ipcMain.handle('update-install', async (e, setupPath) => {
     try {
-      const c = cp.spawn(setupPath, [], { detached: true, stdio: 'ignore' });
+      if (downloadInProgress) return false;
+      const file = await verifiedUpdate.consume(setupPath);
+      if (!file || downloadInProgress) return false;
+      const c = cp.spawn(file, [], { detached: true, stdio: 'ignore' });
       // Dec 2026 review: a setup that fails to launch (antivirus, file gone)
       // used to look like success and the app quit. Wait for spawn or error.
-      const launched = await new Promise(res => { c.once('spawn', () => res(true)); c.once('error', () => res(false)); setTimeout(() => res(true), 4000); });
+      const launched = await new Promise(res => { c.once('spawn', () => res(true)); c.once('error', () => res(false)); setTimeout(() => res(false), 4000); });
       if (!launched) return false;
       c.unref();
       // 1.0.15: keep the "setup is opening" message on screen for a moment

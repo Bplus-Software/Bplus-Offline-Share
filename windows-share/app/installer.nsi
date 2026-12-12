@@ -2,7 +2,7 @@
 Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "B+ Offline Share"
-!define VERSION "1.0.34"
+!define VERSION "1.0.36"
 !define APPDIR "$LOCALAPPDATA\Programs\Bplus Software\B+ Offline Share"
 !define OLDDIR "$LOCALAPPDATA\Programs\B+ Offline Share"
 
@@ -111,12 +111,12 @@ Section "Install"
   WriteUninstaller "$INSTDIR\Uninstall B+ Offline Share.exe"
   CreateDirectory "$SMPROGRAMS\Bplus Software"
   IfFileExists "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" +2 0
-    CreateShortcut "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe"
-  CreateShortcut "$DESKTOP\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe"
+    CreateShortcut "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
+  CreateShortcut "$DESKTOP\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
   ; 1.0.21 (Basem): Explorer right-click > Send to > B+ Share passes the
   ; selected files on the command line; the app shows its device/group picker.
   ; (1.0.22: this line was missing from the shipped 1.0.21 installer.)
-  CreateShortcut "$SENDTO\B+ Share.lnk" "$INSTDIR\bplus-share.exe"
+  CreateShortcut "$SENDTO\B+ Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
   ; 1.0.22: classic right-click verb as a second entry point (per-user, no
   ; admin); the app also self-heals both entries on every launch.
   WriteRegStr HKCU "Software\Classes\*\shell\BplusShare" "" "إرسال عبر B+ Share"
@@ -155,6 +155,7 @@ Section "Uninstall"
     Goto donedir
   notours:
     Delete "$INSTDIR\bplus-share.exe"
+    Delete "$INSTDIR\bplus-share-icon-1.0.35.ico"
     Delete "$INSTDIR\Uninstall B+ Offline Share.exe"
   donedir:
   !insertmacro DeleteShortcutIfOurs "$DESKTOP\B+ Offline Share.lnk"

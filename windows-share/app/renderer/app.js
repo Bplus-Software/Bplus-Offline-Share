@@ -910,16 +910,28 @@ function insertEmoji(e) {
   $('#emoji-pop').style.display = 'none';
 }
 
+function settingSaveFailed() { toast('تعذّر حفظ الإعداد'); }
 async function saveName() {
-  const r = await bplus.setName($('#nameedit').value);
-  if (r.ok) { state.name = r.name; $('#my-avatar').textContent = r.name[0].toUpperCase(); toast('حُفظ اسم الجهاز'); }
+  try {
+    const r = await bplus.setName($('#nameedit').value);
+    if (!r?.ok) return settingSaveFailed();
+    state.name = r.name; $('#my-avatar').textContent = r.name[0].toUpperCase(); toast('حُفظ اسم الجهاز');
+  } catch (_) { settingSaveFailed(); }
 }
+let languagePending = false;
 async function setLanguage(l) {
-  if (l === await bplus.getLanguageSetting()) return;
-  const r = l === 'device' ? (((navigator.language || '').toLowerCase().indexOf('ar') === 0) ? 'ar' : 'en') : l;
-  try { localStorage.setItem('bplus-lang', r); } catch (e) {}
-  bplus.setLanguage(l);
-  location.reload();
+  if (languagePending) return;
+  languagePending = true;
+  try {
+    if (l === await bplus.getLanguageSetting()) return;
+    const result = await bplus.setLanguage(l);
+    if (!result?.ok || !['ar', 'en'].includes(result.language)) return settingSaveFailed();
+    const url = new URL(location.href);
+    url.searchParams.set('lang', result.language);
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
+  } catch (_) { settingSaveFailed(); }
+  finally { languagePending = false; }
 }
 function setTheme(t) {
   document.documentElement.classList.toggle('light', t === 'light');
@@ -940,23 +952,35 @@ async function changeAutostart(on) {
   try {
     const r = await bplus.setAutostart(on);
     showAutostartState($('#autostart'), r?.effective ?? null);
-  } catch (_) { showAutostartState($('#autostart'), null); }
+    if (!r?.ok) settingSaveFailed();
+  } catch (_) { showAutostartState($('#autostart'), null); settingSaveFailed(); }
   finally { autostartPending = false; }
 }
 function toggleAutostart() {
   const el = $('#autostart');
   if (el) void changeAutostart(el.dataset.effective !== 'true');
 }
-function toggleStartHidden() {
-  const el = $('#starthidden'); const on = el.classList.contains('off');
-  el.classList.toggle('off', !on); bplus.setStartHidden(on);
-  if (on && $('#autostart')?.dataset.effective !== 'true') void changeAutostart(true);
+const settingsPending = new Set();
+async function saveToggle(id, write, applied) {
+  const el = $('#' + id);
+  if (!el || settingsPending.has(id)) return;
+  const on = el.classList.contains('off');
+  settingsPending.add(id);
+  try {
+    const result = await write(on);
+    if (!result?.ok) return settingSaveFailed();
+    $('#' + id)?.classList.toggle('off', !on);
+    if (applied) applied(on);
+  } catch (_) { settingSaveFailed(); }
+  finally { settingsPending.delete(id); }
 }
-// 1.0.22: developer mode (default OFF) gates diagnostic controls.
+function toggleStartHidden() {
+  return saveToggle('starthidden', on => bplus.setStartHidden(on), on => {
+    if (on && $('#autostart')?.dataset.effective === 'false') void changeAutostart(true);
+  });
+}
 function toggleDevMode() {
-  const el = $('#devmode'); const on = el.classList.contains('off');
-  el.classList.toggle('off', !on); state.devMode = on; bplus.setDevMode(on);
-  toast(on ? 'وضع المطوّر مفعَّل' : 'وضع المطوّر متوقف');
+  return saveToggle('devmode', on => bplus.setDevMode(on), on => { state.devMode = on; });
 }
 function copyTransferDetails(i) {
   const tr = transfers[i]; if (!tr) return;
@@ -1320,22 +1344,23 @@ bplus.on('file-done', ({ id, peerId, name, ok, reason, mbps, cancelled }) => {
 /* ---------- updates (GitHub releases, one-tap download & install) ---------- */
 let updInfo = null;
 function toggleTestChannel() {
-  const off = $('#testchan').classList.toggle('off');
-  bplus.setIncludeTestVersions(!off);
-  $('#upd-status').textContent = 'نقرة واحدة تنزّل وتثبّت، عبر HTTPS فقط';
-  $('#upd-extra').innerHTML = '';
+  return saveToggle('testchan', on => bplus.setIncludeTestVersions(on), () => {
+    updInfo = null;
+    if ($('#upd-status')) $('#upd-status').textContent = 'نقرة واحدة تنزّل وتثبّت، عبر HTTPS فقط';
+    if ($('#upd-extra')) $('#upd-extra').innerHTML = '';
+  });
 }
 function toggleAutoRetry() {
-  const off = $('#autoretry').classList.toggle('off');
-  state.autoRetry = !off;
-  bplus.setAutoRetry(!off);
+  return saveToggle('autoretry', on => bplus.setAutoRetry(on), on => { state.autoRetry = on; });
 }
 async function checkUpdates() {
   const st = $('#upd-status'), btn = $('#upd-btn');
   btn.disabled = true; btn.textContent = 'جارٍ التحقق…'; st.textContent = 'جارٍ البحث في GitHub عن إصدار أحدث…';
   $('#upd-extra').innerHTML = '';
   // injected-state hook for off-device renders/tests (same pattern as BPLUS_NB)
-  const r = await ((window.BPLUS_UPD && window.BPLUS_UPD.check) ? window.BPLUS_UPD.check() : bplus.updateCheck());
+  let r;
+  try { r = await ((window.BPLUS_UPD && window.BPLUS_UPD.check) ? window.BPLUS_UPD.check() : bplus.updateCheck()); }
+  catch (_) { r = {status: 'error', friendly: true, error: 'تعذّر التحقق من التحديثات. حاول مرة أخرى.'}; }
   btn.disabled = false; btn.textContent = 'إعادة التحقق';
   if (r.status === 'latest') { st.textContent = 'لديك أحدث إصدار'; }
   else if (r.status === 'error') {
@@ -1376,11 +1401,14 @@ async function downloadUpdate() {
   btn.disabled = true; prog.style.display = 'block';
   updStartedAt = Date.now();
   s.textContent = 'بدء التنزيل…';
-  const r = await bplus.updateDownload(updInfo);
+  let r;
+  try { r = await bplus.updateDownload(updInfo); }
+  catch (_) { r = {status: 'error', error: 'تعذّر بدء التحديث. حاول مرة أخرى.'}; }
   if (r.status !== 'done') { btn.disabled = false; prog.style.display = 'none'; s.textContent = 'فشل التنزيل: ' + r.error; return; }
   showUpdateProgress({ stage: 'installing', text: 'تم التحقق. جارٍ فتح المثبّت… قد يفحص Windows الملف لدقيقة قبل فتحه. ثم يُغلق التطبيق ليتمكن المثبّت من تحديثه.' });
   setTimeout(() => { const p = $('#upd-prog-i'); if (p) p.style.width = '100%'; }, 50);
-  const started = await bplus.updateInstall(r.path);
+  let started = false;
+  try { started = await bplus.updateInstall(r.path); } catch (_) {}
   if (started === false) { btn.disabled = false; prog.style.display = 'none'; s.textContent = 'تعذر فتح المثبّت. لم يُغلق التطبيق. جرّب مرة أخرى أو نزّله من صفحة الإصدارات.'; }
 }
 bplus.on('update-progress', d => showUpdateProgress(d));
@@ -1407,7 +1435,11 @@ bplus.on('peer-update', p => {
   // 1.0.28: if the store language and the loaded UI language disagree
   // (e.g. store restored from a backup), trust the store and reload once.
   const srvLang = await bplus.getLanguage();
-  if (srvLang !== window.BPLUS_LANG) { try { localStorage.setItem('bplus-lang', srvLang); } catch (e) {} location.reload(); return; }
+  if (['ar', 'en'].includes(srvLang) && srvLang !== window.BPLUS_LANG) {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', srvLang);
+    if (url.href !== location.href) { location.replace(url.href); return; }
+  }
 
   $('#my-avatar').textContent = (state.name || '?')[0].toUpperCase();
   renderList(); render();
