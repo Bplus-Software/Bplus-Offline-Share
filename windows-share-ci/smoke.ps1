@@ -41,6 +41,8 @@ Exec-Setup $setup
 Confirm-Install 'fresh install'
 Stop-Share
 Exec-Setup $uninstall
+# NSIS's launcher can return before its temporary child finishes uninstalling.
+Poll { !(Test-Path $unreg) } 'uninstaller child finished registry cleanup'
 Assert (!(Test-Path -LiteralPath $canon)) 'canonical uninstalled'
 Assert (!(Test-Path $unreg)) 'uninstall registration removed'
 
@@ -88,6 +90,8 @@ Poll { !$((Get-ItemProperty $run -Name 'B+ Offline Share' -ErrorAction SilentlyC
 Assert (Test-Path -LiteralPath $foreignStartup) 'app launch preserves unrelated Startup shortcut'
 Stop-Share
 Exec-Setup $uninstall
+# NSIS's launcher can return before its temporary child finishes uninstalling.
+Poll { !(Test-Path $unreg) } 'uninstaller child finished registry cleanup'
 Assert (!(Test-Path -LiteralPath $canon)) 'upgrade uninstall removes canonical shortcut'
 Assert (Test-Path -LiteralPath $foreign) 'uninstall preserves unrelated Start shortcut'
 Assert (Test-Path -LiteralPath $foreignStartup) 'uninstall preserves unrelated Startup shortcut'
