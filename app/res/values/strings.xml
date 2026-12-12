@@ -470,4 +470,9 @@
     <string name="about_facebook">Facebook page</string>
     <string name="about_youtube">YouTube channel</string>
     <string name="about_github">GitHub page</string>
+    <string name="batch_incomplete">Transfer incomplete</string>
+    <string name="batch_file_failed">Could not save</string>
+    <string name="batch_saved_count">Saved %1$d of %2$d files · %3$s</string>
+    <string name="batch_session_ended">Transfer session ended</string>
+    <string name="batch_sender_confirmation">Check the receiving device to confirm which files were saved.</string>
 </resources>

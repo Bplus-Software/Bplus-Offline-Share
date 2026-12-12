@@ -470,4 +470,9 @@
     <string name="about_facebook">صفحة فيسبوك</string>
     <string name="about_youtube">قناة يوتيوب</string>
     <string name="about_github">صفحة جيت هب</string>
+    <string name="batch_incomplete">لم يكتمل النقل</string>
+    <string name="batch_file_failed">تعذّر الحفظ</string>
+    <string name="batch_saved_count">حُفظ %1$d من أصل %2$d من الملفات · %3$s</string>
+    <string name="batch_session_ended">انتهت جلسة النقل</string>
+    <string name="batch_sender_confirmation">تحقّق من الجهاز المستلِم لمعرفة الملفات التي حُفظت.</string>
 </resources>
