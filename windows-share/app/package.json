@@ -1,6 +1,6 @@
 {
   "name": "bplus-share",
-  "version": "1.0.37",
+  "version": "1.0.38",
   "description": "B+ Share for Windows - pairs with B+ Offline Share on Android",
   "main": "main.js",
   "author": "Bplus Software",

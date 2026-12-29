@@ -2,7 +2,7 @@
 Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "B+ Offline Share"
-!define VERSION "1.0.37"
+!define VERSION "1.0.38"
 !define APPDIR "$LOCALAPPDATA\Programs\Bplus Software\B+ Offline Share"
 !define OLDDIR "$LOCALAPPDATA\Programs\B+ Offline Share"
 
@@ -110,13 +110,12 @@ Section "Install"
   File /r "dist\win-unpacked\*.*"
   WriteUninstaller "$INSTDIR\Uninstall B+ Offline Share.exe"
   CreateDirectory "$SMPROGRAMS\Bplus Software"
-  IfFileExists "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" +2 0
-    CreateShortcut "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
-  CreateShortcut "$DESKTOP\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
+  CreateShortcut "$SMPROGRAMS\Bplus Software\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share.exe" 0
+  CreateShortcut "$DESKTOP\B+ Offline Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share.exe" 0
   ; 1.0.21 (Basem): Explorer right-click > Send to > B+ Share passes the
   ; selected files on the command line; the app shows its device/group picker.
   ; (1.0.22: this line was missing from the shipped 1.0.21 installer.)
-  CreateShortcut "$SENDTO\B+ Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share-icon-1.0.35.ico" 0
+  CreateShortcut "$SENDTO\B+ Share.lnk" "$INSTDIR\bplus-share.exe" "" "$INSTDIR\bplus-share.exe" 0
   ; 1.0.22: classic right-click verb as a second entry point (per-user, no
   ; admin); the app also self-heals both entries on every launch.
   WriteRegStr HKCU "Software\Classes\*\shell\BplusShare" "" "إرسال عبر B+ Share"
@@ -128,6 +127,10 @@ Section "Install"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "Publisher" "Bplus Software"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "UninstallString" "$\"$INSTDIR\Uninstall B+ Offline Share.exe$\""
+  ; 1.0.38 (Basem): the Programs and Features row had a generic icon because no
+  ; DisplayIcon was written. Point it at the app exe, which carries the five frames.
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "DisplayIcon" "$\"$INSTDIR\bplus-share.exe$\",0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "InstallLocation" "$INSTDIR"
   ; 1.0.10 (Basem): open the app when installation finishes
   Exec '"$INSTDIR\bplus-share.exe"'
 SectionEnd

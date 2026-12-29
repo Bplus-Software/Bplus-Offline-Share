@@ -59,7 +59,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.36';
+const VERSION = '1.0.38'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -159,8 +159,10 @@ function ensureShellIntegration() {
   const sm = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
   const group = path.join(sm, 'Bplus Software');
   const local = process.env.LOCALAPPDATA;
-  const shortcutIcon = path.join(path.dirname(process.execPath), 'bplus-share-icon-1.0.35.ico');
-  const icon = fs.existsSync(shortcutIcon) ? shortcutIcon : process.execPath;
+  // 1.0.38: the exe itself carries the five icon frames, so every shortcut points
+  // at it. The old versioned .ico file was never installed, which left the desktop
+  // shortcut with a blank icon.
+  const icon = process.execPath;
   function removeOwned(file) {
     try { if (legacyShortcutOwned(shell.readShortcutLink(file).target, local, process.execPath)) fs.unlinkSync(file); } catch (_) {}
   }
@@ -182,6 +184,15 @@ function ensureShellIntegration() {
       if (!verified || String(verified.target).toLowerCase() !== process.execPath.toLowerCase() || String(verified.icon).toLowerCase() !== icon.toLowerCase()) console.warn('[shell] Could not verify Start shortcut');
     }
   } catch (_) { console.warn('[shell] Could not read or write Start shortcut'); }
+  try {
+    // 1.0.38: an install that predates the icon fix keeps a desktop shortcut
+    // pointing at a missing .ico; rewrite it on every launch.
+    const desktop = path.join(app.getPath('desktop'), 'B+ Offline Share.lnk');
+    const desktopExists = fs.existsSync(desktop);
+    if (!desktopExists || legacyShortcutOwned(shell.readShortcutLink(desktop).target, local, process.execPath)) {
+      shell.writeShortcutLink(desktop, desktopExists ? 'update' : 'create', { target: process.execPath, appUserModelId: 'com.bplus.share', description: 'B+ Offline Share', icon, iconIndex: 0 });
+    }
+  } catch (_) { console.warn('[shell] Could not write the desktop shortcut'); }
   try {
     const sendTo = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo', 'B+ Share.lnk');
     const exists = fs.existsSync(sendTo);
