@@ -2,7 +2,7 @@
 Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "B+ Offline Share"
-!define VERSION "1.0.44"
+!define VERSION "1.0.45"
 !define APPDIR "$LOCALAPPDATA\Programs\Bplus Software\B+ Offline Share"
 !define OLDDIR "$LOCALAPPDATA\Programs\B+ Offline Share"
 

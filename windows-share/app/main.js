@@ -59,7 +59,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.44'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
+const VERSION = '1.0.45'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -962,7 +962,7 @@ app.whenReady().then(() => {
   ipcMain.handle('update-download', async (e, info) => {
     const trusted = updCache.result;
     if (downloadInProgress || !trusted || trusted.status !== 'available' || updCache.tests !== !!store.data.includeTestVersions ||
-        info?.version !== trusted.version || info?.sha !== trusted.sha || info?.asset?.name !== UPD.exactAssetName(trusted.version) || info?.asset?.url !== trusted.asset.url) {
+        info?.version !== trusted.version || info?.sha !== trusted.sha || !UPD.isInstallerName(info?.asset?.name, trusted.version) || info?.asset?.url !== trusted.asset.url) {
       return { status: 'error', error: 'Check for updates again before downloading' };
     }
     downloadInProgress = true;

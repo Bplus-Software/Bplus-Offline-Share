@@ -299,7 +299,7 @@ async function main() {
 
   // group 14: GitHub auto-update selection and verification
   {
-    const exe = v => ({ name: 'B+.Offline.Share.Setup.' + v + '.exe', state: 'uploaded', size: 100, browser_download_url: 'https://github.com/x/y/releases/download/v' + v + '/a.exe' });
+    const exe = v => ({ name: 'B.Offline.Share.Setup.' + v + '.exe', state: 'uploaded', size: 100, browser_download_url: 'https://github.com/x/y/releases/download/v' + v + '/a.exe' });
     const apk = v => ({ name: 'BplusShare-' + v + '.apk', state: 'uploaded', size: 100 });
     const rel = (v, pre, assets, body) => ({ tag_name: 'v' + v, prerelease: !!pre, draft: false, name: 'v' + v, body: body || '', assets: assets || [exe(v), apk(v)] });
     // drafts skipped; prereleases only on the test channel
@@ -312,7 +312,7 @@ async function main() {
     assert.equal(UPD.chooseRelease([rel('1.0.3', true, [apk('1.0.3')]), rel('1.0.2', true)], true, '1.0.0').version, '1.0.2', 'apk-only release skipped');
     assert.equal(UPD.chooseRelease([rel('1.0.2', true, [exe('1.0.2'), exe('1.0.2')])], true, '1.0.0'), null, 'duplicate installers rejected');
     assert.equal(UPD.chooseRelease([rel('1.0.2', true, [{ name: 'Other.exe', state: 'uploaded' }])], true, '1.0.0'), null, 'exact name required');
-    assert.equal(UPD.chooseRelease([rel('1.0.2', true, [{ name: 'B+.Offline.Share.Setup.1.0.2.exe', state: 'staged' }])], true, '1.0.0'), null, 'non-uploaded asset rejected');
+    assert.equal(UPD.chooseRelease([rel('1.0.2', true, [{ name: 'B.Offline.Share.Setup.1.0.2.exe', state: 'staged' }])], true, '1.0.0'), null, 'non-uploaded asset rejected');
     // highest version wins, not list order
     assert.equal(UPD.chooseRelease([rel('1.0.2', true), rel('1.0.4', true)], true, '1.0.0').version, '1.0.4', 'highest wins');
     assert(UPD.cmpVer('1.0.10', '1.0.9') > 0 && UPD.cmpVer('v1.0.4', '1.0.4') === 0, 'semver compare');
@@ -488,8 +488,8 @@ async function main() {
       assert.equal(UPD.pinnedSha(rels[0].body), 'a'.repeat(64), 'pinned sha parses from atom body');
       const pick = UPD.chooseRelease(rels, true, '1.0.10');
       assert.equal(pick.version, '1.0.11', 'chooseRelease works on atom-shaped releases');
-      assert.equal(pick.asset.name, 'B+.Offline.Share.Setup.1.0.11.exe');
-      assert.equal(pick.asset.url, 'https://github.com/basem-sadoun/Bplus-Offline-Share/releases/download/v1.0.11/B+.Offline.Share.Setup.1.0.11.exe');
+      assert.equal(pick.asset.name, 'B.Offline.Share.Setup.1.0.11.exe');
+      assert.equal(pick.asset.url, 'https://github.com/basem-sadoun/Bplus-Offline-Share/releases/download/v1.0.11/B.Offline.Share.Setup.1.0.11.exe');
       assert.equal(UPD.unescapeHtml('&lt;a &amp; b&gt; &quot;c&quot;'), '<a & b> "c"');
       console.log('group 17 ok');
     }

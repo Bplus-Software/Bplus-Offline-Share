@@ -3,7 +3,7 @@
 // ReleaseChoice semantics and the B+ player one-tap flow:
 // - drafts skipped, pre-releases only when the test channel is on
 // - EXACTLY ONE uploaded installer asset, exact name match:
-//   B+.Offline.Share.Setup.<tag-version>.exe  (Android-only tags are skipped)
+//   B.Offline.Share.Setup.<tag-version>.exe  (Android-only tags are skipped)
 // - highest version newer than the installed one wins
 // - integrity: SHA-256 pinned in the release body ("Windows SHA-256: <hex>"),
 //   unique marker required. The installer itself is unsigned; the body hash
@@ -17,7 +17,17 @@ function cmpVer(a, b) {
   return 0;
 }
 
-function exactAssetName(tag) { return 'B+.Offline.Share.Setup.' + String(tag).replace(/^v/i, '') + '.exe'; }
+// 1.0.45: GitHub rewrites '+' to '.' in an uploaded asset name, so the name it
+// actually stores for our installer is B.Offline.Share.Setup.<version>.exe. The
+// old '+' spelling never matched a real asset, so no Windows update was offered.
+function exactAssetName(tag) { return 'B.Offline.Share.Setup.' + String(tag).replace(/^v/i, '') + '.exe'; }
+// Releases published before GitHub started rewriting the '+' carry that spelling.
+// Accept either, so an older asset name still verifies; the canonical one is what
+// GitHub stores for anything uploaded now.
+function isInstallerName(name, tag) {
+  const v = String(tag).replace(/^v/i, '');
+  return name === 'B.Offline.Share.Setup.' + v + '.exe' || name === 'B+.Offline.Share.Setup.' + v + '.exe';
+}
 
 function chooseRelease(releases, includeTests, currentVersion) {
   let best = null;
@@ -26,14 +36,13 @@ function chooseRelease(releases, includeTests, currentVersion) {
     if (r.prerelease && !includeTests) continue;
     const tag = String(r.tag_name || '');
     if (!tag || cmpVer(tag, currentVersion) <= 0) continue;
-    const want = exactAssetName(tag);
-    const matches = (r.assets || []).filter(a => a && a.name === want && (a.state || 'uploaded') === 'uploaded');
+    const matches = (r.assets || []).filter(a => a && isInstallerName(a.name, tag) && (a.state || 'uploaded') === 'uploaded');
     if (matches.length !== 1) continue; // exactly one installer, exact name
     if (best && cmpVer(tag, best.tag_name) <= 0) continue;
     best = r;
   }
   if (!best) return null;
-  const asset = (best.assets || []).find(a => a.name === exactAssetName(best.tag_name));
+  const asset = (best.assets || []).find(a => isInstallerName(a.name, best.tag_name));
   return {
     version: String(best.tag_name).replace(/^v/i, ''),
     name: best.name || '',
@@ -130,4 +139,4 @@ async function headOkHttps(url, timeoutMs = 15000) {
   } catch (e) { return false; }
 }
 
-module.exports = { cmpVer, exactAssetName, chooseRelease, pinnedSha, assertHttps, fetchJsonHttps, unescapeHtml, parseAtomReleases, fetchAtomReleases, headOkHttps };
+module.exports = { cmpVer, exactAssetName, isInstallerName, chooseRelease, pinnedSha, assertHttps, fetchJsonHttps, unescapeHtml, parseAtomReleases, fetchAtomReleases, headOkHttps };
