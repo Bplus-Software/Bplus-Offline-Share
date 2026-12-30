@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.46 (Basem): status-bar and notification icon drawn from his tile's mark,
+     the b with the waves, instead of the old share-nodes glyph. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"
     android:tint="#FFFFFF">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
-        android:pathData="M8.5,12.5 L15.5,8 M8.5,12.5 L15.5,16"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M6.5,12 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M17.5,6.5 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M17.5,17.5 m-2.4,0 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0"/>
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M6.4,3.8 h2.8 v7.0 a4.3,4.3 0 1,1 -2.8,4.1 z M9.2,12.6 a1.8,1.8 0 1,0 0,3.6 a1.8,1.8 0 1,0 0,-3.6 z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round"
+        android:pathData="M15.2,9.6 a6.0,6.0 0 0,1 0,8.2"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round"
+        android:pathData="M18.0,7.2 a9.6,9.6 0 0,1 0,13.0"/>
 </vector>

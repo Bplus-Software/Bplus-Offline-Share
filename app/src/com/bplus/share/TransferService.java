@@ -84,6 +84,7 @@ public class TransferService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, App.CH)
                 .setSmallIcon(R.drawable.ic_stat)
+                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_fg))
                 .setContentTitle(title).setContentText(text)
                 .setContentIntent(pi).setOngoing(true).build();
     }
