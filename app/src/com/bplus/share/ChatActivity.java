@@ -260,7 +260,7 @@ public class ChatActivity extends Activity {
             else if(n==1)FileCards.forward(this,m);
             else if(n==3)locate(m);
             else if(n==5){
-                if(m.optString("job").matches("[a-f0-9]{24}")&&m.optBoolean("me")){exec.execute(()->FileJobs.retry(peerId,m));return;}
+                if(m.optString("job").matches("[a-f0-9]{24}")&&m.optBoolean("me")){exec.execute(()->FileJobs.retryConfirmed(peerId,m));return;}
                 if(!FileCards.available(this,m)){locate(m);return;}
                 new AppDialog(this).setTitle(getString(R.string.retry_file)).setMessage(m.optString("error",getString(R.string.old_failure))+"\n\n"+getString(R.string.forward_confirm,m.optString("name"),peer.optString("name"))).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.send_now),(retryDialog,retryWhich)->exec.execute(()->{JSONObject current=Store.peerById(peerId);boolean ok=current!=null&&TransferService.sendToPeer(current,FileCards.uri(m),m.optString("name"),m.optLong("size"));runOnUiThread(()->{renderThread();android.widget.Toast.makeText(this,getString(ok?R.string.sent:R.string.file_failed_actions),android.widget.Toast.LENGTH_LONG).show();});})).show();
             }

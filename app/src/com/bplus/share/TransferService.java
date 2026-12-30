@@ -336,10 +336,13 @@ public class TransferService extends Service {
     private boolean eraseReceived(String raw){if(!Store.get("ownedReceived_"+raw,"").equals("1"))return false;try{Uri uri=Uri.parse(raw);boolean ok=getContentResolver().delete(uri,null,null)>0;if(!ok){try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){ok=c!=null&&!c.moveToFirst();}}if(ok)Recall.retireUri(raw);return ok;}catch(Exception e){return false;}}
 
     public static boolean sendTextToPeer(JSONObject peer,String text){try{Outbox.enqueue(peer.optString("id"),text);return true;}catch(Exception e){return false;}}
-    public static boolean sendToPeer(JSONObject peer, Uri uri, String name, long size) {return sendOriginal(peer,uri,name,size,false);}
-    static boolean sendRecordedVoice(JSONObject peer,Uri uri,String name,long size){return sendOriginal(peer,uri,name,size,true);}
-    private static boolean sendOriginal(JSONObject peer,Uri uri,String name,long size,boolean micRelease){return sendOriginal(peer,uri,name,size,micRelease,"",()->true);}
-    private static boolean sendOriginal(JSONObject peer,Uri uri,String name,long size,boolean micRelease,String autoId,java.util.function.BooleanSupplier allowed){
-        return FileJobs.start(peer,uri,name,size,micRelease,autoId,allowed);
+    public static boolean sendToPeer(JSONObject peer, Uri uri, String name, long size) {return sendOriginal(peer,uri,name,size,false,"",()->true,false);}
+    /** The caller already showed its own confirmation for this exact send, so the per-file gate must not ask again. */
+    public static boolean sendToPeerConfirmed(JSONObject peer, Uri uri, String name, long size) {return sendOriginal(peer,uri,name,size,false,"",()->true,true);}
+    static boolean sendRecordedVoice(JSONObject peer,Uri uri,String name,long size){return sendOriginal(peer,uri,name,size,true,"",()->true,false);}
+    private static boolean sendOriginal(JSONObject peer,Uri uri,String name,long size,boolean micRelease){return sendOriginal(peer,uri,name,size,micRelease,"",()->true,false);}
+    private static boolean sendOriginal(JSONObject peer,Uri uri,String name,long size,boolean micRelease,String autoId,java.util.function.BooleanSupplier allowed){return sendOriginal(peer,uri,name,size,micRelease,autoId,allowed,false);}
+    private static boolean sendOriginal(JSONObject peer,Uri uri,String name,long size,boolean micRelease,String autoId,java.util.function.BooleanSupplier allowed,boolean confirmed){
+        return FileJobs.start(peer,uri,name,size,micRelease||confirmed,autoId,allowed);
     }
 }
