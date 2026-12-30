@@ -227,6 +227,7 @@
 <string name="attach_permission">Access to this file is not allowed. Select it again to grant access. This does not prove it was deleted.</string>
 <string name="attach_missing">The saved file reference cannot be opened. It may have moved, become unavailable or been deleted.</string>
 <string name="attach_provider">The file provider is unavailable. Try selecting the original local file again.</string>
+<string name="locate_choose_new">Here you choose the file\'s new location: pick the copy that is on this phone now, and it becomes this message\'s file.</string>
 <string name="locate_safe_note">Select the original copy and confirm it. Nothing will be moved or deleted. Same names do not prove it is the same file.</string>
 <string name="select_all">Select all</string>
 <string name="send_selected_confirm">Send %1$d selected files to %2$s?</string>

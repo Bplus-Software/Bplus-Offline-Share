@@ -227,6 +227,7 @@
 <string name="attach_permission">غير مسموح للتطبيق بفتح الملف. اختره مرة أخرى للسماح بالوصول. هذا لا يعني أنه حُذف.</string>
 <string name="attach_missing">مرجع الملف المحفوظ لا يفتح. قد يكون نُقل أو غير متاح أو حُذف.</string>
 <string name="attach_provider">مصدر الملف غير متاح. حاول اختيار الملف الأصلي من الهاتف.</string>
+<string name="locate_choose_new">هنا تختار مكان الملف الجديد: حدّد النسخة الموجودة على هذا الهاتف الآن، وستصبح ملف هذه الرسالة.</string>
 <string name="locate_safe_note">اختر النسخة الأصلية وأكدها. لن ننقل أو نحذف أي شيء. تشابه الاسم ليس دليلًا على أنه الملف نفسه.</string>
 <string name="select_all">تحديد الكل</string>
 <string name="send_selected_confirm">إرسال %1$d ملفات محددة إلى %2$s؟</string>
