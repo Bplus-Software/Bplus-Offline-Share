@@ -15,6 +15,7 @@ const DLD = require('./src/download');
 const NEAR = require('./src/nearby');
 const UNPAIR = require('./src/unpair');
 const { NearbyGate, MdnsAdvertiser, MdnsBrowser } = require('./src/nearbyGate');
+const { pickLanIp } = require('./src/lanip');
 const cp = require('child_process');
 const { staleRunValues, legacyShortcutOwned } = require('./src/loginCleanup');
 const { createAutostartRepair } = require('./src/autostart');
@@ -59,7 +60,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.50'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
+const VERSION = '1.0.51'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -244,19 +245,11 @@ function realNets() {
   }
   return out;
 }
-function localIPv4() {
-  const nets = realNets();
-  let fallback = null;
-  for (const name of Object.keys(nets)) {
-    for (const n of nets[name] || []) {
-      if (n.family !== 'IPv4' || n.internal) continue;
-      const a = n.address;
-      // prefer real private LAN ranges; link-local 169.254.* only as last resort
-      if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) return a;
-      if (!fallback && !a.startsWith('169.254.')) fallback = a;
-    }
-  }
-  return fallback || '127.0.0.1';
+function localIPv4(peerIps) {
+  return pickLanIp(realNets(), peerIps);
+}
+function pairedIps() {
+  try { return Object.values(store.listedPeers()).map(p => p && p.ip).filter(Boolean); } catch (e) { return []; }
 }
 
 function send(channel, payload) { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); }
@@ -387,8 +380,9 @@ app.whenReady().then(() => {
     let has = false;
     try { const lp = store.listedPeers(); has = Object.keys(lp).some(k => !lp[k].unpaired); } catch (e) {}
     if (!has) return;
-    if (!mdns) mdns = new MdnsAdvertiser({ instanceId: store.local().id, port: 47200, host: os.hostname(), ip: localIPv4() });
-    else { mdns.opts.instanceId = store.local().id; mdns.opts.ip = localIPv4(); mdns.opts.host = os.hostname(); }
+    const lanIp = localIPv4(pairedIps());
+    if (!mdns) mdns = new MdnsAdvertiser({ instanceId: store.local().id, port: 47200, host: os.hostname(), ip: lanIp });
+    else { mdns.opts.instanceId = store.local().id; mdns.opts.ip = lanIp; mdns.opts.host = os.hostname(); }
     mdns.start();
   }
   // 1.0.50: on a phone hotspot multicast usually does not cross between the

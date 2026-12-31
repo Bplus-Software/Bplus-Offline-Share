@@ -2,7 +2,7 @@
 Unicode true
 !include "LogicLib.nsh"
 !define APPNAME "B+ Offline Share"
-!define VERSION "1.0.50"
+!define VERSION "1.0.51"
 !define APPDIR "$LOCALAPPDATA\Programs\Bplus Software\B+ Offline Share"
 !define OLDDIR "$LOCALAPPDATA\Programs\B+ Offline Share"
 
@@ -131,6 +131,23 @@ Section "Install"
   ; DisplayIcon was written. Point it at the app exe, which carries the five frames.
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "DisplayIcon" "$\"$INSTDIR\bplus-share.exe$\",0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BPlusOfflineShare" "InstallLocation" "$INSTDIR"
+  ; 1.0.51 (Basem): Windows drops inbound packets to a program that has no
+  ; firewall rule, so the phone cannot find this PC (mDNS, UDP 5353) and a send
+  ; to it times out (TCP 47200). One program rule covers both ports on every
+  ; network profile. Adding it needs elevation and this is a per-user install
+  ; with none, so try it first and, if Windows refuses, ask once and let the
+  ; user approve the elevated command. Silent installs never prompt.
+  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="B+ Offline Share"'
+  Pop $0
+  Pop $1
+  nsExec::ExecToStack 'netsh advfirewall firewall add rule name="B+ Offline Share" dir=in action=allow program="$INSTDIR\bplus-share.exe" enable=yes profile=any'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" fwDone
+    IfSilent fwDone
+    MessageBox MB_YESNO|MB_ICONQUESTION "علشان الموبايل يلاقي الكمبيوتر ويقدر يبعت له، ويندوز لازم يسمح للبرنامج بالاتصال الجاي. الموافقة تفتح نافذة صلاحيات ويندوز مرة واحدة وتضيف القاعدة." IDNO fwDone
+    ExecShell "runas" "$SYSDIR\netsh.exe" 'advfirewall firewall add rule name="B+ Offline Share" dir=in action=allow program="$INSTDIR\bplus-share.exe" enable=yes profile=any' SW_SHOWNORMAL
+  fwDone:
   ; 1.0.10 (Basem): open the app when installation finishes
   Exec '"$INSTDIR\bplus-share.exe"'
 SectionEnd
@@ -150,6 +167,12 @@ FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  ; 1.0.51: the firewall rule points at the exe this uninstaller is deleting.
+  ; Removing it needs elevation; if Windows refuses it stays behind pointing at
+  ; a path that no longer exists, which grants nothing.
+  nsExec::ExecToStack 'netsh advfirewall firewall delete rule name="B+ Offline Share"'
+  Pop $0
+  Pop $1
   ; Dec 2026 review: remove the whole folder only when it is clearly ours;
   ; otherwise delete just the files we installed and leave the rest.
   StrCpy $0 $INSTDIR 16 -16
