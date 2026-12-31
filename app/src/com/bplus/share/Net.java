@@ -64,18 +64,19 @@ public class Net {
 
     public static JSONObject contactProfile(JSONObject peer)throws Exception{HttpURLConnection h=open("POST","http://"+peer.getString("ip")+":"+peer.optInt("port",Store.PORT)+"/profile-details");try{h.setReadTimeout(6000);h.setDoOutput(true);JSONObject b=new JSONObject().put("from",Store.get("deviceId","")).put("senderToken",Store.token()).put("targetToken",peer.getString("token"));byte[] bytes=b.toString().getBytes("UTF-8");h.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=h.getOutputStream()){out.write(bytes);}if(h.getResponseCode()!=200)throw new IOException("Profile unavailable");ByteArrayOutputStream buffer=new ByteArrayOutputStream();try(InputStream in=h.getInputStream()){byte[] chunk=new byte[512];int count;while((count=in.read(chunk))>0){if(buffer.size()+count>2000)throw new IOException("Profile too large");buffer.write(chunk,0,count);}}String raw=buffer.toString("UTF-8");JSONObject result=new JSONObject(raw);if(!peer.getString("id").equals(result.optString("id")))throw new IOException("Wrong peer");return result;}finally{h.disconnect();}}
 
-    /** 1.0.49: quiet probe for a subnet sweep - no error state, short timeouts. */
-    public static boolean probe(String ip,int port,String token,int connectMs,int readMs){
+    /** 1.0.49: quiet probe for a subnet sweep - no error state, short timeouts,
+        returns the /ping body so the caller can check the device id itself. */
+    public static JSONObject probe(String ip,int port,String token,int connectMs,int readMs){
         HttpURLConnection h=null;
         try{
             h=(HttpURLConnection)new java.net.URL("http://"+ip+":"+port+"/ping?token="+token).openConnection();
             h.setConnectTimeout(connectMs);h.setReadTimeout(readMs);h.setUseCaches(false);
-            int code=h.getResponseCode();
-            if(code!=200)return false;
-            byte[] buf=new byte[512];int n;try(InputStream in=h.getInputStream()){n=in.read(buf);}
-            return n>0;
+            if(h.getResponseCode()!=200)return null;
+            byte[] buf=new byte[2048];int n;StringBuilder sb=new StringBuilder();
+            try(InputStream in=h.getInputStream()){while((n=in.read(buf))>0)sb.append(new String(buf,0,n,"UTF-8"));}
+            return sb.length()==0?null:new JSONObject(sb.toString());
         }catch(Exception e){
-            return false;
+            return null;
         }finally{
             if(h!=null)try{h.disconnect();}catch(Exception ignored){}
         }

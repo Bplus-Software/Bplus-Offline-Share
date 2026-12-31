@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** 1.0.49 (Basem): find a paired device again by its token when its stored
@@ -35,12 +34,21 @@ public final class LanSweep {
             for(int i=1;i<255;i++){
                 final String ip=prefix+i;
                 if(ip.equals(self))continue;
+                final String want=peer.optString("id");
                 jobs.add(pool.submit(()->{
                     if(found.get()!=null)return;
-                    try{ if(Net.probe(ip,Store.PORT,token,350,900))found.compareAndSet(null,ip); }catch(Exception ignored){}
+                    try{
+                        JSONObject r=Net.probe(ip,Store.PORT,token,350,900);
+                        // the address is adopted only for the device id we paired with:
+                        // /ping is not authenticated, so a stranger must never match
+                        if(r!=null&&want.equals(r.optString("id")))found.compareAndSet(null,ip);
+                    }catch(Exception ignored){}
                 }));
             }
-            for(Future<?> f:jobs){try{f.get(2,TimeUnit.SECONDS);}catch(Exception ignored){}}
+            // wait for a hit, not for every probe: a full /24 of refusals takes
+            // about a second, and a hit ends the sweep immediately
+            long deadline=System.currentTimeMillis()+3500;
+            while(found.get()==null&&System.currentTimeMillis()<deadline)Thread.sleep(40);
         }catch(Exception ignored){
         }finally{
             pool.shutdownNow();
@@ -57,7 +65,7 @@ public final class LanSweep {
             if(p==null||p.optBoolean("unpaired"))continue;
             final String id=p.optString("id"),token=p.optString("token"),ip=p.optString("ip");
             if(id.isEmpty()||token.isEmpty())continue;
-            if(!ip.isEmpty()&&Net.probe(ip,Store.PORT,token,350,900))continue;   // still there
+            if(!ip.isEmpty()){JSONObject r=Net.probe(ip,Store.PORT,token,350,900);if(r!=null&&id.equals(r.optString("id")))continue;}   // still there
             final JSONObject peer=p;
             new Thread(()->{
                 try{
