@@ -59,7 +59,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.49'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
+const VERSION = '1.0.50'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -391,6 +391,24 @@ app.whenReady().then(() => {
     else { mdns.opts.instanceId = store.local().id; mdns.opts.ip = localIPv4(); mdns.opts.host = os.hostname(); }
     mdns.start();
   }
+  // 1.0.50: on a phone hotspot multicast usually does not cross between the
+  // phone and its clients, so discovery alone cannot repair a changed address.
+  // Announce by unicast to each paired phone: the phone adopts our new address
+  // from the authenticated request (Android Recall.authenticate -> adoptDrift),
+  // and only the real pair can answer, so a reply proves the address.
+  let announcing = false;
+  async function announceToPairedPeers() {
+    if (announcing) return;
+    announcing = true;
+    try {
+      let peers = [];
+      try { peers = Object.values(store.listedPeers()).filter(p => p && !p.unpaired && p.ip); } catch (e) {}
+      for (const p of peers) {
+        const ok = await verifyPeerAddress(p, store.local()).catch(() => false);
+        if (ok) { try { send('peer-added', store.peerById(p.id)); } catch (e) {} }
+      }
+    } finally { announcing = false; }
+  }
   function ensurePeerBrowser() {
     let has = false;
     try { const lp = store.listedPeers(); has = Object.keys(lp).some(k => !lp[k].unpaired); } catch (e) {}
@@ -421,11 +439,14 @@ app.whenReady().then(() => {
     if (peerBrowser) { peerBrowser.stop(); peerBrowser.start(); }
     ensurePeerBrowser();
     ensureAdvertiser();
+    announceToPairedPeers();
     send('net-changed', { ip: localIPv4() });
   }
   const netWatch = setInterval(netWatchTick, 5000);
   if (netWatch.unref) netWatch.unref();
-  setImmediate(() => { ensurePeerBrowser(); ensureAdvertiser(); });
+  setImmediate(() => { ensurePeerBrowser(); ensureAdvertiser(); setTimeout(() => announceToPairedPeers(), 4000); });
+  const announceTimer = setInterval(() => announceToPairedPeers(), 180000);
+  if (announceTimer.unref) announceTimer.unref();
   const groups = new Groups({
     store, saveDir, httpPort: 47200,
     onChanged: () => send('groups-changed', {}),
@@ -570,6 +591,7 @@ app.whenReady().then(() => {
         store.addPeer(peer); // confirmed fresh pairing: clears the old tombstone atomically
         ensurePeerBrowser();
         ensureAdvertiser();
+        announceToPairedPeers();
         send('peer-added', peer);
         nearbyPending.delete(ip);
         return { ok: true, status: 'paired', peer };
