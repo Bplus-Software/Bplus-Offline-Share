@@ -38,6 +38,15 @@ r = resolveDataDir(root);
 assert.equal(r.recovered, true); assert.equal(id(legacy), 'pc-repaired');
 assert.ok(fs.readdirSync(legacy).some(n => n.startsWith(STORE + '.before-1.0.47-')), 'old store kept beside the new one');
 
+// 3b. both present, the new file is newer but empty of pairings, the old one has one:
+//     the paired identity wins, because 1.0.44 started empty
+put(legacy, 'pc-paired', Date.now() - 600000);
+fs.writeFileSync(path.join(legacy, STORE), JSON.stringify({ id: 'pc-paired', token: 't', peers: { 'phone-1': { id: 'phone-1', token: 'x', ip: '1.2.3.4' } } }));
+fs.writeFileSync(path.join(moved, STORE), JSON.stringify({ id: 'pc-empty', token: 't', peers: {} }));
+let now = new Date(); fs.utimesSync(path.join(moved, STORE), now, now);
+r = resolveDataDir(root);
+assert.equal(r.recovered, false); assert.equal(id(legacy), 'pc-paired');
+
 // 4. both present, the old one is newer: it is untouched
 put(legacy, 'pc-current', Date.now());
 put(moved, 'pc-stale', Date.now() - 120000);

@@ -150,7 +150,7 @@ public class Net {
         return sendJob(c,ip,port,token,uri,name,size,pr,wire,key,autoId,allowed,"");
     }
     public static boolean sendJob(Context c,String ip,int port,String token,Uri uri,String name,long size,Progress pr,String wire,String key,String autoId,java.util.function.BooleanSupplier allowed,String job){
-        error.remove();httpStatus.remove();TransferTiming timing=TransferTiming.begin();HttpURLConnection h=null;
+        error.remove();httpStatus.remove();TransferTiming timing=TransferTiming.begin();timing.peer(ip,port);HttpURLConnection h=null;
         try{
             if(!allowed.getAsBoolean())throw new IOException("Automatic send stopped");
             h=open("POST","http://"+ip+":"+port+"/recv?token="+token+"&name="+java.net.URLEncoder.encode(name,"UTF-8")+"&from="+Store.get("deviceId","")+"&wire="+wire+"&key="+key+"&senderToken="+Store.token()+"&job="+job);
@@ -158,7 +158,7 @@ public class Net {
             h.setDoOutput(true);h.setRequestProperty("Content-Type","application/octet-stream");h.setFixedLengthStreamingMode(size);
             if(!allowed.getAsBoolean())throw new IOException("Automatic send stopped");
             try(InputStream in=c.getContentResolver().openInputStream(uri);OutputStream out=new BufferedOutputStream(h.getOutputStream())){timing.opened();byte[] buf=new byte[65536];long done=0;int n;while(true){long r=System.nanoTime();n=in.read(buf);long w=System.nanoTime();if(n<=0)break;if(!allowed.getAsBoolean())throw new IOException("Automatic send stopped");out.write(buf,0,n);long callback=System.nanoTime();done+=n;if(pr!=null)pr.onProgress(done,size);timing.chunk(n,w-r,callback-w,System.nanoTime()-callback);}if(done!=size)throw new IOException("Source size changed");if(!allowed.getAsBoolean())throw new IOException("Automatic send stopped");out.flush();if(!allowed.getAsBoolean())throw new IOException("Automatic send stopped");int code=h.getResponseCode();httpStatus.set(code);timing.ack(code);boolean ok=code==200;if(!ok)error.set("HTTP "+code);return ok;}
-        }catch(Exception e){failed(e);if(h!=null&&allowed.getAsBoolean())try{int status=h.getResponseCode();httpStatus.set(status);if(status>=400)error.set("HTTP "+status);}catch(Exception ignored){}return false;}finally{if(h!=null){if(!autoId.isEmpty())autoConnections.remove(autoId,h);h.disconnect();}}
+        }catch(Exception e){failed(e);error.set(lastError()+" ("+ip+":"+port+")");if(h!=null&&allowed.getAsBoolean())try{int status=h.getResponseCode();httpStatus.set(status);if(status>=400)error.set("HTTP "+status);}catch(Exception ignored){}return false;}finally{if(h!=null){if(!autoId.isEmpty())autoConnections.remove(autoId,h);h.disconnect();}}
     }
 
     public static boolean sendMsg(String ip,int port,String token,String text){

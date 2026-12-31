@@ -59,7 +59,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.47'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
+const VERSION = '1.0.49'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -379,6 +379,18 @@ app.whenReady().then(() => {
       if (ok) { store.updatePeerIp(id, d.ip); send('peer-added', store.peerById(id)); }
     }).catch(() => {});
   };
+  // 1.0.49: a paired phone could never find this PC again after its address
+  // changed, because the advertisement only ran while the pair sheet was open.
+  // Keep it up whenever a device is paired; the phone adopts the new address
+  // only after its authenticated hello, so nothing else can use it.
+  function ensureAdvertiser() {
+    let has = false;
+    try { const lp = store.listedPeers(); has = Object.keys(lp).some(k => !lp[k].unpaired); } catch (e) {}
+    if (!has) return;
+    if (!mdns) mdns = new MdnsAdvertiser({ instanceId: store.local().id, port: 47200, host: os.hostname(), ip: localIPv4() });
+    else { mdns.opts.instanceId = store.local().id; mdns.opts.ip = localIPv4(); mdns.opts.host = os.hostname(); }
+    mdns.start();
+  }
   function ensurePeerBrowser() {
     let has = false;
     try { const lp = store.listedPeers(); has = Object.keys(lp).some(k => !lp[k].unpaired); } catch (e) {}
@@ -408,11 +420,12 @@ app.whenReady().then(() => {
     if (mdnsBrowser) { mdnsBrowser.stop(); mdnsBrowser.start(); }
     if (peerBrowser) { peerBrowser.stop(); peerBrowser.start(); }
     ensurePeerBrowser();
+    ensureAdvertiser();
     send('net-changed', { ip: localIPv4() });
   }
   const netWatch = setInterval(netWatchTick, 5000);
   if (netWatch.unref) netWatch.unref();
-  setImmediate(() => { ensurePeerBrowser(); });
+  setImmediate(() => { ensurePeerBrowser(); ensureAdvertiser(); });
   const groups = new Groups({
     store, saveDir, httpPort: 47200,
     onChanged: () => send('groups-changed', {}),
@@ -556,6 +569,7 @@ app.whenReady().then(() => {
         }
         store.addPeer(peer); // confirmed fresh pairing: clears the old tombstone atomically
         ensurePeerBrowser();
+        ensureAdvertiser();
         send('peer-added', peer);
         nearbyPending.delete(ip);
         return { ok: true, status: 'paired', peer };
@@ -590,6 +604,7 @@ app.whenReady().then(() => {
     } else {
       if (mdns) mdns.stop();
       if (mdnsBrowser) mdnsBrowser.stop();
+      ensureAdvertiser(); // stays advertised while a device is paired
     }
     return { ok: true };
   });

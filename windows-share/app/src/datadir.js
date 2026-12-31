@@ -16,6 +16,17 @@ function mtime(fs, file) {
   try { return fs.statSync(file).mtimeMs || 0; } catch (e) { return 0; }
 }
 
+// A store that still knows a paired device is worth more than a fresh one that
+// does not: 1.0.44 started empty, so its file is newer without being the right
+// identity. Paired first, then the newer write.
+function pairedCount(fs, file) {
+  try {
+    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const peers = (d && d.peers) || {};
+    return Object.keys(peers).filter(k => peers[k] && !peers[k].unpaired).length;
+  } catch (e) { return 0; }
+}
+
 function resolveDataDir(appDataDir, fsImpl) {
   const fs = fsImpl || require('fs');
   const legacyDir = path.join(appDataDir, LEGACY);
@@ -26,7 +37,10 @@ function resolveDataDir(appDataDir, fsImpl) {
   try {
     const movedAt = mtime(fs, movedStore);
     const legacyAt = mtime(fs, legacyStore);
-    if (movedAt && movedAt > legacyAt) {
+    const movedPeers = movedAt ? pairedCount(fs, movedStore) : 0;
+    const legacyPeers = legacyAt ? pairedCount(fs, legacyStore) : 0;
+    const movedWins = movedAt && (movedPeers > legacyPeers || (movedPeers === legacyPeers && movedAt > legacyAt));
+    if (movedWins) {
       fs.mkdirSync(legacyDir, { recursive: true });
       if (legacyAt) {
         const keep = legacyStore + '.before-1.0.47-' + Date.now();
