@@ -36,7 +36,7 @@ put(legacy, 'pc-old', Date.now() - 120000);
 put(moved, 'pc-repaired', Date.now());
 r = resolveDataDir(root);
 assert.equal(r.recovered, true); assert.equal(id(legacy), 'pc-repaired');
-assert.ok(fs.readdirSync(legacy).some(n => n.startsWith(STORE + '.before-1.0.47-')), 'old store kept beside the new one');
+assert.ok(fs.readdirSync(legacy).some(n => n.startsWith(STORE + '.before-1.0.52-')), 'old store kept beside the new one');
 
 // 3b. both present, the new file is newer but empty of pairings, the old one has one:
 //     the paired identity wins, because 1.0.44 started empty
@@ -47,7 +47,28 @@ let now = new Date(); fs.utimesSync(path.join(moved, STORE), now, now);
 r = resolveDataDir(root);
 assert.equal(r.recovered, false); assert.equal(id(legacy), 'pc-paired');
 
+// 3c. the state 1.0.47 left behind on his PC: the live store is the empty one
+//     and the pairing survives only in the "before-1.0.47" copy beside it.
+fs.rmSync(legacy, { recursive: true, force: true }); fs.rmSync(moved, { recursive: true, force: true });
+fs.mkdirSync(legacy, { recursive: true });
+const live = path.join(legacy, STORE);
+fs.writeFileSync(live, JSON.stringify({ id: 'pc-empty', token: 't', peers: {} }));
+const backup = path.join(legacy, STORE + '.before-1.0.47-1700000000000');
+fs.writeFileSync(backup, JSON.stringify({ id: 'pc-paired', token: 't', peers: { 'phone-1': { id: 'phone-1', token: 'x', ip: '1.2.3.4' } } }));
+const old = new Date(Date.now() - 86400000); fs.utimesSync(backup, old, old);
+r = resolveDataDir(root);
+assert.equal(r.recovered, true);
+assert.equal(id(legacy), 'pc-paired', 'the paired copy comes back');
+assert.ok(fs.readdirSync(legacy).some(n => n.startsWith(STORE + '.before-1.0.52-')), 'the empty live store is kept, not deleted');
+
+// 3d. and if he paired again on the newer empty store, that newer pairing wins
+fs.writeFileSync(live, JSON.stringify({ id: 'pc-newpair', token: 't', peers: { 'phone-2': { id: 'phone-2', token: 'y', ip: '5.6.7.8' } } }));
+now = new Date(); fs.utimesSync(live, now, now);
+r = resolveDataDir(root);
+assert.equal(id(legacy), 'pc-newpair');
+
 // 4. both present, the old one is newer: it is untouched
+for (const n of fs.readdirSync(legacy)) if (n.includes('.before-')) fs.rmSync(path.join(legacy, n));
 put(legacy, 'pc-current', Date.now());
 put(moved, 'pc-stale', Date.now() - 120000);
 r = resolveDataDir(root);
