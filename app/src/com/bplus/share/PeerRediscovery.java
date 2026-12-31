@@ -30,12 +30,16 @@ public final class PeerRediscovery {
     private void begin(){live=true;generation++;network=snapshot();selfName="Bplus-"+Store.get("deviceId","");h.post(loop);}
     private final Runnable loop=new Runnable(){public void run(){if(!live)return;maintain();h.postDelayed(this,45000);}};
 
+    private long lastSweep;
     private void maintain(){
         String current=snapshot();
         if(!current.equals(network)){network=current;generation++;closeScan();closeReg();}
         if(Net.localIp(c)==null){closeScan();closeReg();return;}
         if(NearbyDiscovery.screenActive){closeReg();}else if(reg==null){registerNow();}
         if(scan==null)startScan();
+        // 1.0.49: mDNS is not the only way back. When a paired device does not
+        // answer at its stored address, look for its token on this /24.
+        if(System.currentTimeMillis()-lastSweep>90000){lastSweep=System.currentTimeMillis();try{LanSweep.repair(c);}catch(Exception ignored){}}
     }
 
     private void registerNow(){
