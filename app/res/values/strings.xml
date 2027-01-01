@@ -480,4 +480,6 @@
     <string name="bg_note">The phone can freeze the app in the background. Allow it to work without battery restrictions so files arrive while the app is closed.</string>
     <string name="bg_on">Allowed</string>
     <string name="bg_off">Not allowed</string>
+    <string name="notif_off_title">Notifications are off</string>
+    <string name="notif_off_note">With notifications off there is no notification to close, so the app only receives while a screen is open. Turn notifications back on to receive while it is closed.</string>
 </resources>

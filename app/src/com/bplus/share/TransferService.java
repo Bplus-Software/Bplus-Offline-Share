@@ -56,7 +56,15 @@ public class TransferService extends Service {
 
     public static void fileProgress(String from){try{emit("file-progress",new JSONObject().put("from",from));}catch(Exception ignored){}}
     public static void changed(String from){try{emit("sync",new JSONObject().put("from",from));}catch(Exception ignored){}}
-    public static void start(Context c) {
+    public static void start(Context c) { start(c, false); }
+
+    /* 1.0.54: his rule - dismissing the notification turns receiving off, and
+       nothing revives it until he opens the app again. byUser is only true from
+       a screen he opened; every silent path (boot, the periodic job, the network
+       watcher) goes through the flag and gives up when it is set. */
+    public static void start(Context c, boolean byUser) {
+        if (byUser) Store.set("receiveOff", "0");
+        else if ("1".equals(Store.get("receiveOff", "0"))) return;
         if(!LocalNetwork.usable(c))return;
         Intent i = new Intent(c, TransferService.class);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
@@ -91,7 +99,9 @@ public class TransferService extends Service {
                 .setSmallIcon(R.drawable.ic_stat_mark)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_fg))
                 .setContentTitle(title).setContentText(text)
-                .setContentIntent(pi).setOngoing(true).build();
+                .setContentIntent(pi).setOngoing(false)
+                .setDeleteIntent(PendingIntent.getBroadcast(this, 1, new Intent(this, StopOnDismissReceiver.class), PendingIntent.FLAG_IMMUTABLE))
+                .build();
     }
 
     private void notifyEvent(String title,String text){Alerts.incoming(title,text);}
@@ -101,7 +111,11 @@ public class TransferService extends Service {
     // until he opened the app; the notification was the only thing left. STICKY asks
     // Android to recreate the service, and onCreate binds the port again and reposts
     // the same notification, so a send still lands with no app on screen.
-    @Override public int onStartCommand(Intent i, int f, int id) { if(!LocalNetwork.usable(this)){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}return START_STICKY; }
+    @Override public int onStartCommand(Intent i, int f, int id) {
+        // he dismissed the notification: stay closed, do not let STICKY revive this
+        if ("1".equals(Store.get("receiveOff", "0")) || !LocalNetwork.usable(this)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY; }
+        return START_STICKY;
+    }
     // swiping the app away must not stop receiving either
     @Override public void onTaskRemoved(Intent root) { super.onTaskRemoved(root); try { notifyReady(); } catch (Exception ignored) {} }
     private void notifyReady(){ try { android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);

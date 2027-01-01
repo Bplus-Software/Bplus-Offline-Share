@@ -480,4 +480,6 @@
     <string name="bg_note">الموبايل ممكن يجمّد البرنامج في الخلفية. اسمح له يشتغل من غير قيود البطارية عشان الملفات توصل والبرنامج مقفول.</string>
     <string name="bg_on">مسموح</string>
     <string name="bg_off">غير مسموح</string>
+    <string name="notif_off_title">الإشعارات مقفولة</string>
+    <string name="notif_off_note">لما الإشعارات تكون مقفولة مفيش إشعار تقفله، فالبرنامج بيستقبل وهو مفتوح بس. رجّع الإشعارات علشان يستقبل وهو مقفول.</string>
 </resources>

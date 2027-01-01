@@ -45,6 +45,12 @@ public class SettingsActivity extends Activity {
         // 1.0.53: the phone freezing the app in the background is why a file sent
         // from the computer waited until the app was opened. One row to allow it.
         LinearLayout bgRow=Ui.setRow(this,getString(R.string.bg_title),getString(R.string.bg_note),Background.exempt(this)?getString(R.string.bg_on):getString(R.string.bg_off));box.addView(bgRow);bgRow.setOnClickListener(v->Background.request(this));
+        // 1.0.54: with notifications off there is no notification to dismiss, so the
+        // app only listens while a screen is open - say it here, with a way to fix it.
+        if (Background.notificationsBlocked(this)) {
+            LinearLayout notifRow=Ui.setRow(this,getString(R.string.notif_off_title),getString(R.string.notif_off_note),"›");
+            box.addView(notifRow);notifRow.setOnClickListener(v->Background.openNotificationSettings(this));
+        }
         // transfer mode
         boolean internet = Store.get("mode", "wifi").equals("internet");
         LinearLayout modeRow = Ui.setRow(this, getString(R.string.transfer_mode), getString(R.string.transfer_mode_sub), null);

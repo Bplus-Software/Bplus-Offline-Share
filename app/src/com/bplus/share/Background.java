@@ -1,6 +1,8 @@
 package com.bplus.share;
 
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -35,6 +37,31 @@ public final class Background {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** True when he cannot see the receive notification (app notifications off or the channel blocked). */
+    public static boolean notificationsBlocked(Context c) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm == null) return false;
+            if (!nm.areNotificationsEnabled()) return true;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(App.CH);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    /** The system's notification settings for this app. */
+    public static void openNotificationSettings(Activity a) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName());
+            a.startActivity(i);
+            return;
+        } catch (Throwable ignored) {}
+        try { a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); } catch (Throwable ignored) {}
     }
 
     /** The system's own dialog for the exemption; the battery list as a fallback. */
