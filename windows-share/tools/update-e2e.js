@@ -213,12 +213,16 @@ async function main() {
   log('SMALL UPDATE OK');
 
   // 6b. the relaunched window actually renders the app
-  spawnSync('taskkill', ['/PID', String(relaunched), '/T', '/F']);
-  await sleep(1500);
+  if (process.platform === 'win32') spawnSync('taskkill', ['/IM', EXE, '/T', '/F']);
+  await sleep(2000);
   const ui = spawn(exePath, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' });
   ui.unref();
-  await sleep(6000);
-  const list = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+  let list = null;
+  for (let i = 0; i < 40 && !list; i++) {
+    await sleep(1000);
+    try { list = await (await fetch('http://127.0.0.1:9333/json/list')).json(); } catch (e) { list = null; }
+  }
+  if (!list) throw new Error('the relaunched app opened no debuggable window');
   const page = list.find(t => t.type === 'page');
   if (!page) throw new Error('the relaunched app opened no window');
   const ws = new WebSocket(page.webSocketDebuggerUrl);

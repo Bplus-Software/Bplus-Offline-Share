@@ -153,8 +153,27 @@ function renderList() {
 let setSec = 'general';
 function setSection(s) { setSec = s; renderList(); render(); }
 
+/* 1.0.53: keep the reader's place. Every render used to jump the chat to the
+   newest message (scrollTop = scrollHeight), so scrolling up was undone by the
+   next presence or delivery update. Now the distance from the bottom is kept:
+   at the bottom it still follows new messages, scrolled up it stays put. */
+let chatAnchor = { peer: null, fromBottom: 0 };
+function chatScrollBefore() {
+  const cb = $('#chatbody');
+  if (!cb) return;
+  if (chatAnchor.peer !== selected) chatAnchor = { peer: selected, fromBottom: 0 };
+  chatAnchor.fromBottom = cb.scrollHeight - cb.scrollTop - cb.clientHeight;
+}
+function chatScrollAfter() {
+  const cb = $('#chatbody');
+  if (!cb) return;
+  if (chatAnchor.peer !== selected) { chatAnchor = { peer: selected, fromBottom: 0 }; cb.scrollTop = cb.scrollHeight; return; }
+  cb.scrollTop = chatAnchor.fromBottom < 40 ? cb.scrollHeight : Math.max(0, cb.scrollHeight - cb.clientHeight - chatAnchor.fromBottom);
+}
+
 /* ---------- main pane ---------- */
 async function render() {
+  chatScrollBefore();
   const el = $('#pane');
   if (view === 'chats') {
     if (!selected) {
@@ -206,7 +225,7 @@ async function render() {
     if (refocus) f.focus();
     f.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendNow(); } });
     }
-    const cb = $('#chatbody'); cb.scrollTop = cb.scrollHeight;
+    chatScrollAfter();
     markVisibleRead();
   } else if (view === 'groups') {
     const g = (state.groups || []).find(x => x.id === selGroup);
@@ -248,7 +267,7 @@ async function render() {
       f.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); groupSendNow(); } });
       f.focus();
     }
-    const cb = $('#chatbody'); cb.scrollTop = cb.scrollHeight;
+    chatScrollAfter();
   } else if (view === 'transfers') {
     el.innerHTML = `<div style="padding-top:14px;overflow:auto;flex:1" id="trwrap">${transfers.map(renderTransfer).join('') ||
       '<div class="empty"><div style="font-size:13.5px">لا توجد عمليات نقل جارية</div></div>'}</div>`;
@@ -1311,7 +1330,8 @@ bplus.on('file-progress', ({ id, peerId, name, sent, total, path: fpath, attempt
         b.id = 'sendprog-' + id;
         b.className = 'msg out';
         b.style.cssText = 'font-size:12.5px;opacity:.85';
-        cb.appendChild(b); cb.scrollTop = cb.scrollHeight;
+        const nearBottom = cb.scrollHeight - cb.scrollTop - cb.clientHeight < 40;
+        cb.appendChild(b); if (nearBottom) cb.scrollTop = cb.scrollHeight;
       }
       const pct = total ? Math.round(100 * sent / total) : 0;
       b.textContent = (retrying ? 'إعادة إرسال ' : 'جارٍ إرسال ') + name + ' · ' + pct + '%' + (speed ? ' · ' + speed : '');
