@@ -152,11 +152,23 @@ async function main() {
   if (!staged.ok) throw new Error('staging failed: ' + staged.reason);
   server.close();
 
-  // 4. start the app the normal way
-  const app1 = spawn(exePath, [], { detached: true, stdio: 'ignore' });
+  // 4. start the app the normal way. Nothing else may be running: the app takes a
+  // single-instance lock, and a leftover copy would make this one exit at once.
+  if (process.platform === 'win32') spawnSync('taskkill', ['/IM', EXE, '/T', '/F']);
+  await sleep(1000);
+  const out = fs.openSync(path.join(work, 'app-out.log'), 'a');
+  const app1 = spawn(exePath, [], { detached: true, stdio: ['ignore', out, out] });
   app1.unref();
-  await sleep(6000);
-  if (!isRunning(app1.pid)) throw new Error('app did not stay running');
+  let exitedEarly = null;
+  app1.on('exit', (code, sig) => { exitedEarly = code; });
+  for (let i = 0; i < 20 && !isRunning(app1.pid); i++) await sleep(500);
+  await sleep(5000);
+  if (!isRunning(app1.pid)) {
+    let appOut = '';
+    try { appOut = fs.readFileSync(path.join(work, 'app-out.log'), 'utf8').slice(-2000); } catch (e) {}
+    for (const p of findStartupLogs()) { try { appOut += '\nstartup.log: ' + fs.readFileSync(p, 'utf8').slice(-500); } catch (e) {} }
+    throw new Error('app did not stay running (exit ' + exitedEarly + '): ' + appOut);
+  }
   log('app running, pid', app1.pid);
 
   // 5. start the helper exactly the way main.js does
