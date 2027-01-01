@@ -1,0 +1,47 @@
+name: share-scroll-check
+on:
+  push:
+    branches: [ test/share-1.0.53-scroll ]
+  workflow_dispatch:
+jobs:
+  scroll:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: install the published 1.0.52 over nothing
+        shell: pwsh
+        run: |
+          $u = 'https://github.com/Bplus-Software/Bplus-Offline-Share/releases/download/v1.0.52/B.Offline.Share.Setup.1.0.52.exe'
+          Invoke-WebRequest -Uri $u -OutFile "$env:TEMP\setup-1.0.52.exe"
+          Start-Process -FilePath "$env:TEMP\setup-1.0.52.exe" -ArgumentList '/S' -Wait
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\Bplus Software\B+ Offline Share'
+          Get-ChildItem $inst -Filter *.exe | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          $v = (Get-Item (Join-Path $inst 'bplus-share.exe')).VersionInfo.ProductVersion
+          Write-Host "installed product version: $v"
+      - name: build the branch app files and apply them to the installed tree
+        shell: pwsh
+        run: |
+          cd windows-share
+          npm ci --no-audit --no-fund
+          node -e "require('@electron/asar').createPackage('./app','out/app.asar').then(()=>console.log('packed app.asar'))"
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\Bplus Software\B+ Offline Share'
+          Copy-Item 'out\app.asar' (Join-Path $inst 'resources\app.asar') -Force
+          Write-Host ('applied app.asar bytes: ' + (Get-Item (Join-Path $inst 'resources\app.asar')).Length)
+      - name: seed a store with a long thread
+        shell: pwsh
+        run: |
+          cd .github\ci
+          npm ci --no-audit --no-fund
+          node seed.js
+      - name: launch and prove the chat scrolls
+        shell: pwsh
+        run: |
+          cd .github\ci
+          node check-scroll.js
+      - name: stop the app
+        if: always()
+        shell: pwsh
+        run: Get-Process bplus-share -ErrorAction SilentlyContinue | Stop-Process -Force
