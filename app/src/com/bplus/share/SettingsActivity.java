@@ -42,6 +42,9 @@ public class SettingsActivity extends Activity {
         LinearLayout developer=Ui.setRow(this,getString(R.string.developer_mode),getString(R.string.developer_mode_note),DeveloperMode.enabled()?getString(R.string.autosend_on):getString(R.string.autosend_off));box.addView(developer);developer.setOnClickListener(v->{Store.set("developerMode",DeveloperMode.enabled()?"0":"1");build();});
         LinearLayout retries=Ui.setRow(this,getString(R.string.file_auto_retry),getString(R.string.file_auto_retry_note),Store.get("fileAutoRetry","1").equals("1")?getString(R.string.autosend_on):getString(R.string.autosend_off));box.addView(retries);retries.setOnClickListener(v->{Store.set("fileAutoRetry",Store.get("fileAutoRetry","1").equals("1")?"0":"1");build();});
         LinearLayout transfers=Ui.setRow(this,getString(R.string.file_transfers),null,"›");box.addView(transfers);transfers.setOnClickListener(v->startActivity(new Intent(this,TransfersActivity.class)));
+        // 1.0.53: the phone freezing the app in the background is why a file sent
+        // from the computer waited until the app was opened. One row to allow it.
+        LinearLayout bgRow=Ui.setRow(this,getString(R.string.bg_title),getString(R.string.bg_note),Background.exempt(this)?getString(R.string.bg_on):getString(R.string.bg_off));box.addView(bgRow);bgRow.setOnClickListener(v->Background.request(this));
         // transfer mode
         boolean internet = Store.get("mode", "wifi").equals("internet");
         LinearLayout modeRow = Ui.setRow(this, getString(R.string.transfer_mode), getString(R.string.transfer_mode_sub), null);

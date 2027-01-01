@@ -476,4 +476,10 @@
     <string name="batch_saved_count">حُفظ %1$d من أصل %2$d من الملفات · %3$s</string>
     <string name="batch_session_ended">انتهت جلسة النقل</string>
     <string name="batch_sender_confirmation">تحقّق من الجهاز المستلِم لمعرفة الملفات التي حُفظت.</string>
+    <string name="bg_title">الاستقبال والبرنامج مقفول</string>
+    <string name="bg_ask">الموبايل بيجمّد البرامج في الخلفية إلا لو سمحت له. اسمح لـ B+ Offline Share يشتغل من غير قيود البطارية عشان الملفات اللي بتتبعت من الكمبيوتر توصل والبرنامج مقفول.</string>
+    <string name="bg_allow">اسمح</string>
+    <string name="bg_note">الموبايل ممكن يجمّد البرنامج في الخلفية. اسمح له يشتغل من غير قيود البطارية عشان الملفات توصل والبرنامج مقفول.</string>
+    <string name="bg_on">مسموح</string>
+    <string name="bg_off">غير مسموح</string>
 </resources>

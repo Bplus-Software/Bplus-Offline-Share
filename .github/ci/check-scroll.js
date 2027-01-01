@@ -1,6 +1,6 @@
 // Launches the installed app with a devtools port, then proves with a real wheel
 // gesture that the chat list scrolls. Prints everything; exits non-zero on failure.
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const path = require('node:path');
 const http = require('node:http');
 
@@ -11,6 +11,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const get = url => new Promise((res, rej) => { http.get(url, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => res(b)); }).on('error', rej); });
 
 (async () => {
+  // The app takes a single-instance lock: a leftover copy (the installer starts one)
+  // would make this launch exit at once and there would be no devtools target.
+  spawnSync('taskkill', ['/IM', 'bplus-share.exe', '/T', '/F']);
+  await sleep(1500);
   console.log('launching', exe);
   const child = spawn(exe, ['--remote-debugging-port=' + PORT], { stdio: 'ignore' });
   let target = null;

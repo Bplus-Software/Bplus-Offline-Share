@@ -206,7 +206,10 @@ async function main() {
   log('last startup line:', last);
   if (installedVersion !== '1.0.54') { dump(); throw new Error('installed asar is not 1.0.54'); }
   if (!/version 1\.0\.54/.test(last)) { dump(); throw new Error('relaunched app did not report 1.0.54 (got: ' + last + ')'); }
-  if (!fs.existsSync(path.join(installDir, 'E2E_MARKER.txt'))) { dump(); throw new Error('the changed file from the payload is not in the install'); }
+  // the marker is an app file, so it must be inside the swapped-in asar
+  let marker = '';
+  try { marker = asar.extractFile(liveAsar, 'E2E_MARKER.txt').toString(); } catch (e) {}
+  if (!/reached 1\.0\.54/.test(marker)) { dump(); throw new Error('the changed app file from the payload is not in the install'); }
   log('SMALL UPDATE OK');
 
   // 6b. the relaunched window actually renders the app

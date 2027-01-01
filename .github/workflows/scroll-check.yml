@@ -23,6 +23,8 @@ jobs:
           $exe = Join-Path $inst 'bplus-share.exe'
           for ($i = 0; $i -lt 120 -and -not (Test-Path $exe); $i++) { Start-Sleep -Seconds 2 }
           if (-not (Test-Path $exe)) { throw 'installer did not produce bplus-share.exe' }
+          $p.WaitForExit()
+          Start-Sleep -Seconds 3
           Get-Process bplus-share -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "installer exit: $($p.ExitCode)"
           Get-ChildItem $inst -Filter *.exe | Select-Object Name, Length | Format-Table | Out-String | Write-Host

@@ -193,6 +193,7 @@ function runSwap(plan, { execPath, appDir, helperDir, log, pid }) {
       installDir: plan.installDir,
       exeName: plan.exeName,
       stagingDir: plan.stagingDir,
+      version: plan.version,
       files: plan.files,
       execPath,
       logFile: path.join(dir, 'swap.log')
