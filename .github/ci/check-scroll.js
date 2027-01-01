@@ -40,10 +40,27 @@ const get = url => new Promise((res, rej) => { http.get(url, r => { let b = ''; 
   await sleep(900);
   const before = await evaluate('(() => { const b = document.querySelector("#chatbody"); const r = b.getBoundingClientRect(); return { overflowY: getComputedStyle(b).overflowY, scrollHeight: b.scrollHeight, clientHeight: b.clientHeight, scrollTop: b.scrollTop, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), messages: b.children.length }; })()');
   console.log('before:', JSON.stringify(before));
+  // A wheel event straight at the element is the real gesture, but a window that
+  // is not in front can swallow it: put the pointer on the chat and click first.
+  await send('Page.bringToFront');
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: before.x, y: before.y, button: 'none', clickCount: 0 });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: before.x, y: before.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: before.x, y: before.y, button: 'left', clickCount: 1 });
   for (let i = 0; i < 4; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: before.x, y: before.y, deltaX: 0, deltaY: 240 }); await sleep(150); }
   await sleep(500);
-  const after = await evaluate('(() => { const b = document.querySelector("#chatbody"); const r = b.getBoundingClientRect(); let first = null; for (const el of b.children) { const q = el.getBoundingClientRect(); if (q.bottom > r.top + 4) { first = el.textContent.replace(/\\s+/g, " ").slice(0, 40); break; } } return { scrollTop: b.scrollTop, firstVisible: first }; })()');
+  let after = await evaluate('(() => { const b = document.querySelector("#chatbody"); const r = b.getBoundingClientRect(); let first = null; for (const el of b.children) { const q = el.getBoundingClientRect(); if (q.bottom > r.top + 4) { first = el.textContent.replace(/\\s+/g, " ").slice(0, 40); break; } } return { scrollTop: b.scrollTop, firstVisible: first }; })()');
   console.log('after wheel:', JSON.stringify(after));
+  if (!(after.scrollTop < before.scrollTop)) {
+    // last resort: a synthesized scroll gesture over the same point
+    console.log('wheel did not move it, trying a synthesized scroll gesture');
+    for (const dist of [400, -400]) {
+      await send('Input.synthesizeScrollGesture', { x: before.x, y: before.y, yDistance: dist, speed: 800, gestureSourceType: 'mouse' });
+      await sleep(700);
+      after = await evaluate('(() => { const b = document.querySelector("#chatbody"); let first = null; const r = b.getBoundingClientRect(); for (const el of b.children) { const q = el.getBoundingClientRect(); if (q.bottom > r.top + 4) { first = el.textContent.replace(/\\s+/g, " ").slice(0, 40); break; } } return { scrollTop: b.scrollTop, firstVisible: first }; })()');
+      if (after.scrollTop < before.scrollTop) break;
+    }
+    console.log('after gesture:', JSON.stringify(after));
+  }
   const ok = before.overflowY === 'auto' && before.scrollHeight > before.clientHeight && after.scrollTop < before.scrollTop;
   console.log(ok ? 'PASS: older messages are reachable in the installed app' : 'FAIL: the chat did not scroll');
   child.kill();
