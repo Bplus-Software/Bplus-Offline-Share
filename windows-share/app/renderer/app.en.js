@@ -1369,7 +1369,7 @@ async function checkUpdates() {
   }
   else if (r.status === 'available') {
     updInfo = r;
-    st.textContent = 'Version ' + r.version + ' is available · ' + fmtSize(r.asset.size || 0);
+    st.textContent = 'Version ' + r.version + ' is available';
     $('#upd-extra').innerHTML = `<div class="setfade"><div class="setrow"><div class="lab"><div class="t" style="color:var(--green)">v${esc(r.version)} available</div><div class="s" id="upd-dl-s">The download is verified with the SHA-256 pinned in the release notes before anything installs</div></div>
       <button class="savebtn" id="upd-dl-btn" onclick="downloadUpdate()">Download & install</button></div>
       <div class="updprog" id="upd-prog" style="display:none"><i id="upd-prog-i"></i></div>
@@ -1386,6 +1386,7 @@ function fmtClock(ms) {
 function showUpdateProgress(d) {
   const s = $('#upd-dl-s'), i = $('#upd-prog-i');
   const el = updStartedAt ? ' · elapsed ' + fmtClock(Date.now() - updStartedAt) : '';
+  if (d.stage === 'small') { if (s) s.textContent = 'Downloading only what changed…' + el; return; }
   if (d.stage === 'verifying') { if (s) s.textContent = 'Verifying the download…' + el; return; }
   if (d.stage === 'installing') { if (s) s.textContent = d.text + el; return; }
   let t = 'Downloading… ' + d.pct + '% (' + fmtSize(d.have) + ' / ' + fmtSize(d.total) + ')';
@@ -1405,7 +1406,11 @@ async function downloadUpdate() {
   try { r = await bplus.updateDownload(updInfo); }
   catch (_) { r = {status: 'error', error: 'The update could not be started. Try again.'}; }
   if (r.status !== 'done') { btn.disabled = false; prog.style.display = 'none'; s.textContent = 'Download failed: ' + r.error; return; }
-  showUpdateProgress({ stage: 'installing', text: 'Verified. Opening setup… Windows may check the file for a minute before it opens. The app then closes so setup can update it.' });
+  // 1.0.53: a small update has no installer to open - the app closes, the swap
+  // helper replaces the changed files, and the app opens again.
+  showUpdateProgress({ stage: 'installing', text: r.small
+    ? 'Verified. Closing the app to install the update, then opening it again.'
+    : 'Verified. Opening setup… Windows may check the file for a minute before it opens. The app then closes so setup can update it.' });
   setTimeout(() => { const p = $('#upd-prog-i'); if (p) p.style.width = '100%'; }, 50);
   let started = false;
   try { started = await bplus.updateInstall(r.path); } catch (_) {}

@@ -42,7 +42,7 @@ input,textarea,[contenteditable]{cursor:text}
 .filters{display:flex;gap:6px;padding:10px 14px 6px}
 .chip{padding:5px 13px;border-radius:16px;font-size:12px;font-weight:600;color:var(--dim);background:var(--card);border:1px solid var(--border)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.rows{flex:1;overflow:hidden;padding:4px 8px}
+.rows{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0;padding:4px 8px}
 .row{display:flex;gap:11px;padding:9px 10px;border-radius:12px;align-items:center}
 .row.on{background:var(--card)}
 .row .av{width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#fff;position:relative}
@@ -75,7 +75,7 @@ input,textarea,[contenteditable]{cursor:text}
 .chathead .st.off{color:var(--dim)}
 .chathead .acts{margin-left:auto;display:flex;gap:4px}
 .chathead .acts .ric{width:36px;height:36px}
-.chatbody{flex:1;padding:18px 26px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.chatbody{flex:1;padding:18px 26px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overflow-x:hidden;min-height:0;overscroll-behavior:contain}
 .daytag{align-self:center;background:var(--card);border:1px solid var(--border);color:var(--dim);font-size:11px;font-weight:600;padding:4px 12px;border-radius:12px;margin:4px 0}
 .msg{max-width:62%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.45;position:relative}
 .msg .mt{font-size:10.5px;color:var(--dim);margin-top:3px;text-align:right;display:flex;align-items:center;gap:4px;justify-content:flex-end}
@@ -261,3 +261,12 @@ input,textarea,[contenteditable]{cursor:text}
 [dir="rtl"] .emoji-pop{left:auto;right:76px}
 /* 1.0.28 (Basem): hand cursor on every clickable control */
 .ric,.pill,.savebtn,.toggle,.cmitem,.ibtn,.sendbtn,.msgdots,.x,.segt>div,.row,.rowmenu,.dlbtn,.selchk,.libitem,.msglink,.profav,.imgmsg img{cursor:pointer}
+
+/* 1.0.54: the chat, the chat list and Settings are scrollable now, so they get a
+   scrollbar that fits the theme instead of the browser default. */
+.chatbody::-webkit-scrollbar,.rows::-webkit-scrollbar{width:9px}
+.chatbody::-webkit-scrollbar-track,.rows::-webkit-scrollbar-track{background:transparent}
+.chatbody::-webkit-scrollbar-thumb,.rows::-webkit-scrollbar-thumb{background:#2C3644;border-radius:5px;border:2px solid transparent;background-clip:content-box}
+.chatbody::-webkit-scrollbar-thumb:hover,.rows::-webkit-scrollbar-thumb:hover{background:#3B4757;background-clip:content-box}
+.light .chatbody::-webkit-scrollbar-thumb,.light .rows::-webkit-scrollbar-thumb{background:#C8D0DB;background-clip:content-box}
+.light .chatbody::-webkit-scrollbar-thumb:hover,.light .rows::-webkit-scrollbar-thumb:hover{background:#B2BCC9;background-clip:content-box}

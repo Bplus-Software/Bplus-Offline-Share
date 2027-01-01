@@ -3,3 +3,6 @@ build/
 *.idsig
 *.keystore
 *.jks
+windows-share/node_modules/
+windows-share/dist
+windows-share/app/dist

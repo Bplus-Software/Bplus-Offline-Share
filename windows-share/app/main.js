@@ -11,6 +11,7 @@ const { createProtocolServer, sendText, sendFile, recallRequest } = require('./s
 const { Groups } = require('./src/groups');
 const { Outbox, verifyPeerAddress } = require('./src/syncV2');
 const UPD = require('./src/updates');
+const UPKG = require('./src/updatePkg');
 const DLD = require('./src/download');
 const NEAR = require('./src/nearby');
 const UNPAIR = require('./src/unpair');
@@ -60,7 +61,7 @@ const tr = k => TR[k][LANG()];
 // keep working through GitHub's rename/transfer redirects on the old path.
 const UPD_REPO = 'Bplus-Software/Bplus-Offline-Share';
 
-const VERSION = '1.0.52'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
+const VERSION = '1.0.53'; // 1.0.37 shipped with this still reading 1.0.36, so the updater offered itself
 const AVATAR_COLORS = ['#4C8DFF', '#2EC48C', '#D98E3A', '#8B6FE8', '#E0655F'];
 let win = null;
 let store = null;
@@ -954,6 +955,36 @@ app.whenReady().then(() => {
   let updCache = { at: 0, tests: null, result: null };
   const verifiedUpdate = createVerifiedUpdate();
   let downloadInProgress = false;
+  // 1.0.53: a staged small update waiting for update-install (see trySmallUpdate).
+  let smallPlan = null;
+  function updLog(line) {
+    try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), new Date().toISOString() + ' ' + line + '\n'); } catch (_) {}
+  }
+  // 1.0.53: small updates. When the release also carries update-<ver>.json and
+  // update-<ver>.bin, download only the changed blocks and files (a few MB instead
+  // of the whole ~160 MB installer) and let the swap helper replace them once the
+  // app has exited. Anything unexpected falls back to the full installer below, so
+  // this can only make the update smaller, never break it.
+  async function trySmallUpdate(info) {
+    const urls = UPKG.smallUrls(info.asset.url, info.version);
+    if (!urls) return null;
+    const stagingDir = path.join(app.getPath('userData'), 'updates', 'small-' + info.version);
+    send('update-progress', { stage: 'small' });
+    const r = await UPKG.stage({
+      manifestUrl: urls.manifestUrl,
+      blobUrl: urls.blobUrl,
+      installDir: path.dirname(process.execPath),
+      exeName: path.basename(process.execPath),
+      stagingDir,
+      version: info.version,
+      expectExeSha: info.sha,
+      onProgress: (have, total) => send('update-progress', { stage: 'downloading', small: true, pct: total ? Math.min(100, Math.round(have * 100 / total)) : 0, have, total })
+    });
+    if (!r.ok) { updLog('small update not used for ' + info.version + ': ' + r.reason); return null; }
+    smallPlan = r.plan;
+    updLog('small update staged for ' + info.version + ': ' + r.plan.bytes + ' bytes, ' + r.plan.blocks + ' blocks, ' + r.plan.files.length + ' files');
+    return { status: 'done', small: true, path: 'small:' + info.version, sha: info.sha, bytes: r.plan.bytes };
+  }
   ipcMain.handle('update-check', async () => {
     const tests = !!store.data.includeTestVersions;
     if (updCache.result && updCache.tests === tests && Date.now() - updCache.at < 5 * 60 * 1000) return updCache.result;
@@ -1003,8 +1034,11 @@ app.whenReady().then(() => {
     }
     downloadInProgress = true;
     verifiedUpdate.clear();
+    smallPlan = null;
     info = trusted;
     try {
+      const small = await trySmallUpdate(info);
+      if (small) return small;
       const dir = path.join(app.getPath('userData'), 'updates');
       fs.mkdirSync(dir, { recursive: true });
       const dest = path.join(dir, String(info.asset.name));
@@ -1021,6 +1055,21 @@ app.whenReady().then(() => {
   ipcMain.handle('update-install', async (e, setupPath) => {
     try {
       if (downloadInProgress) return false;
+      // 1.0.53: small update already staged. Start the swap helper, which waits for
+      // this process to exit, replaces the exe and app.asar, and starts the app
+      // again (putting everything back if it cannot).
+      if (smallPlan && setupPath === 'small:' + smallPlan.version) {
+        const plan = smallPlan;
+        smallPlan = null;
+        try {
+          UPKG.runSwap(plan, { execPath: process.execPath, appDir: __dirname, helperDir: path.join(app.getPath('userData'), 'updates'), log: updLog });
+        } catch (err) {
+          updLog('small update helper did not start: ' + String((err && err.message) || err));
+          return false;
+        }
+        setTimeout(() => app.quit(), 1500);
+        return true;
+      }
       const file = await verifiedUpdate.consume(setupPath);
       if (!file || downloadInProgress) return false;
       const c = cp.spawn(file, [], { detached: true, stdio: 'ignore' });

@@ -1,0 +1,77 @@
+name: windows-small-update-test
+
+# Real-Windows proof for the small-update path of B+ Offline Share.
+# Installs the published 1.0.52, gives it the branch's app files as 1.0.53 (a
+# 1.0.52 install has none of this code), builds a payload the way the release
+# build does, then runs the real chain: app started, helper started the way the
+# app starts it, app exits, exe and asar replaced, app relaunched, window renders
+# and reports the new version. Finally it proves a payload that fails its hash is
+# refused and changes nothing, and that a release with no payload falls back.
+# Code and logs only: no installer and no release is published from here.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ test/share-small-update ]
+
+jobs:
+  small-update:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install the published 1.0.52 silently
+        shell: pwsh
+        run: |
+          $u = 'https://github.com/Bplus-Software/Bplus-Offline-Share/releases/download/v1.0.52/B.Offline.Share.Setup.1.0.52.exe'
+          Invoke-WebRequest -Uri $u -OutFile "$env:TEMP\setup-1.0.52.exe"
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\Bplus Software\B+ Offline Share'
+          # No -Wait: the installer starts the app at the end of a silent install.
+          $p = Start-Process -FilePath "$env:TEMP\setup-1.0.52.exe" -ArgumentList '/S' -PassThru
+          $exe = Join-Path $inst 'bplus-share.exe'
+          for ($i = 0; $i -lt 120 -and -not (Test-Path $exe); $i++) { Start-Sleep -Seconds 2 }
+          if (-not (Test-Path $exe)) { throw 'installer did not produce bplus-share.exe' }
+          Get-Process bplus-share -ErrorAction SilentlyContinue | Stop-Process -Force
+          "INSTALL_DIR=$inst" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Get-Item $exe).VersionInfo.ProductVersion
+
+      - name: Install the asar tool the app build uses
+        shell: pwsh
+        working-directory: windows-share
+        run: npm ci --no-audit --no-fund
+
+      - name: Unit tests for the staging rules
+        shell: pwsh
+        working-directory: windows-share\app
+        run: |
+          node test/test-update-pkg.js
+          if ($LASTEXITCODE -ne 0) { throw "staging tests failed ($LASTEXITCODE)" }
+          node test/test-verified-update.js
+          if ($LASTEXITCODE -ne 0) { throw "update handoff tests failed ($LASTEXITCODE)" }
+
+      - name: Run the small-update chain
+        shell: pwsh
+        working-directory: windows-share
+        run: |
+          node tools/update-e2e.js "$env:INSTALL_DIR" "$PWD"
+          if ($LASTEXITCODE -ne 0) { throw "small-update chain failed ($LASTEXITCODE)" }
+
+      - name: Upload the helper and swap logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: small-update-logs
+          path: |
+            ${{ runner.temp }}/share-small-update/updates/swap.log
+            ${{ env.APPDATA }}/**/update.log
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Stop the app
+        if: always()
+        shell: pwsh
+        run: Get-Process bplus-share -ErrorAction SilentlyContinue | Stop-Process -Force

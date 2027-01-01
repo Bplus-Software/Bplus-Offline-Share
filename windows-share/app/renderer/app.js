@@ -1369,7 +1369,7 @@ async function checkUpdates() {
   }
   else if (r.status === 'available') {
     updInfo = r;
-    st.textContent = 'الإصدار ' + r.version + ' متاح · ' + fmtSize(r.asset.size || 0);
+    st.textContent = 'الإصدار ' + r.version + ' متاح';
     $('#upd-extra').innerHTML = `<div class="setfade"><div class="setrow"><div class="lab"><div class="t" style="color:var(--green)">الإصدار ${esc(r.version)} متاح</div><div class="s" id="upd-dl-s">يُتحقَّق من التنزيل ببصمة SHA-256 المثبتة في ملاحظات الإصدار قبل تثبيت أي شيء</div></div>
       <button class="savebtn" id="upd-dl-btn" onclick="downloadUpdate()">تنزيل وتثبيت</button></div>
       <div class="updprog" id="upd-prog" style="display:none"><i id="upd-prog-i"></i></div>
@@ -1386,6 +1386,7 @@ function fmtClock(ms) {
 function showUpdateProgress(d) {
   const s = $('#upd-dl-s'), i = $('#upd-prog-i');
   const el = updStartedAt ? ' · الوقت المنقضي ' + fmtClock(Date.now() - updStartedAt) : '';
+  if (d.stage === 'small') { if (s) s.textContent = 'جارٍ تنزيل التغييرات فقط…' + el; return; }
   if (d.stage === 'verifying') { if (s) s.textContent = 'جارٍ التحقق من التنزيل…' + el; return; }
   if (d.stage === 'installing') { if (s) s.textContent = d.text + el; return; }
   let t = 'جارٍ التنزيل… ' + d.pct + '% (' + fmtSize(d.have) + ' / ' + fmtSize(d.total) + ')';
@@ -1405,7 +1406,11 @@ async function downloadUpdate() {
   try { r = await bplus.updateDownload(updInfo); }
   catch (_) { r = {status: 'error', error: 'تعذّر بدء التحديث. حاول مرة أخرى.'}; }
   if (r.status !== 'done') { btn.disabled = false; prog.style.display = 'none'; s.textContent = 'فشل التنزيل: ' + r.error; return; }
-  showUpdateProgress({ stage: 'installing', text: 'تم التحقق. جارٍ فتح المثبّت… قد يفحص Windows الملف لدقيقة قبل فتحه. ثم يُغلق التطبيق ليتمكن المثبّت من تحديثه.' });
+  // 1.0.53: a small update has no installer to open - the app closes, the swap
+  // helper replaces the changed files, and the app opens again.
+  showUpdateProgress({ stage: 'installing', text: r.small
+    ? 'تم التحقق. جارٍ إغلاق البرنامج لتركيب التحديث ثم فتحه مرة أخرى.'
+    : 'تم التحقق. جارٍ فتح المثبّت… قد يفحص Windows الملف لدقيقة قبل فتحه. ثم يُغلق التطبيق ليتمكن المثبّت من تحديثه.' });
   setTimeout(() => { const p = $('#upd-prog-i'); if (p) p.style.width = '100%'; }, 50);
   let started = false;
   try { started = await bplus.updateInstall(r.path); } catch (_) {}

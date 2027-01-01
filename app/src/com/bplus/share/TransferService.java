@@ -83,7 +83,7 @@ public class TransferService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, App.CH)
-                .setSmallIcon(R.drawable.ic_stat)
+                .setSmallIcon(R.drawable.ic_stat_mark)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_fg))
                 .setContentTitle(title).setContentText(text)
                 .setContentIntent(pi).setOngoing(true).build();
@@ -91,7 +91,17 @@ public class TransferService extends Service {
 
     private void notifyEvent(String title,String text){Alerts.incoming(title,text);}
 
-    @Override public int onStartCommand(Intent i, int f, int id) { if(!LocalNetwork.usable(this)){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}return START_NOT_STICKY; }
+    // 1.0.54 (Basem): receiving has to survive the app being closed. START_NOT_STICKY
+    // meant that once Android killed the process nothing brought the listener back
+    // until he opened the app; the notification was the only thing left. STICKY asks
+    // Android to recreate the service, and onCreate binds the port again and reposts
+    // the same notification, so a send still lands with no app on screen.
+    @Override public int onStartCommand(Intent i, int f, int id) { if(!LocalNetwork.usable(this)){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}return START_STICKY; }
+    // swiping the app away must not stop receiving either
+    @Override public void onTaskRemoved(Intent root) { super.onTaskRemoved(root); try { notifyReady(); } catch (Exception ignored) {} }
+    private void notifyReady(){ try { android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+        boolean bound = server!=null && !server.isClosed();
+        nm.notify(1, buildNotification(getString(bound?R.string.notif_ready:R.string.app_name), getString(bound?R.string.notif_ready_sub:R.string.notif_network_wait))); } catch (Exception ignored) {} }
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onDestroy() {
