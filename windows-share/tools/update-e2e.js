@@ -31,11 +31,13 @@ const asar = require('@electron/asar');
 const log = (...a) => console.log('[e2e]', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Call the asar CLI's JS entry with node directly: going through npx with a shell
-// splits the install path at its spaces on Windows.
+// Run the asar CLI with node directly: going through npx with a shell splits the
+// install path at its spaces on Windows. @electron/asar 4 ships an ESM CLI
+// (bin/asar.mjs) and needs Node 22+, so the workflow sets that up.
+const ASAR_CLI = require.resolve('@electron/asar/package.json').replace(/package\.json$/, 'bin/asar.mjs');
+
 function pack(src, dest) {
-  const cli = require.resolve('@electron/asar/bin/asar.js');
-  const r = spawnSync(process.execPath, [cli, 'pack', src, dest], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [ASAR_CLI, 'pack', src, dest], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('asar pack failed: ' + r.status);
   const st = fs.statSync(dest);
   if (st.isDirectory()) throw new Error('asar pack produced a directory at ' + dest);
@@ -43,8 +45,7 @@ function pack(src, dest) {
 }
 
 function extract(archive, dir) {
-  const cli = require.resolve('@electron/asar/bin/asar.js');
-  const r = spawnSync(process.execPath, [cli, 'extract', archive, dir], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [ASAR_CLI, 'extract', archive, dir], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('asar extract failed: ' + r.status);
 }
 
