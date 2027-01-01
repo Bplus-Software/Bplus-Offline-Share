@@ -16,8 +16,15 @@ jobs:
         run: |
           $u = 'https://github.com/Bplus-Software/Bplus-Offline-Share/releases/download/v1.0.52/B.Offline.Share.Setup.1.0.52.exe'
           Invoke-WebRequest -Uri $u -OutFile "$env:TEMP\setup-1.0.52.exe"
-          Start-Process -FilePath "$env:TEMP\setup-1.0.52.exe" -ArgumentList '/S' -Wait
           $inst = Join-Path $env:LOCALAPPDATA 'Programs\Bplus Software\B+ Offline Share'
+          # No -Wait: the installer launches the app at the end of a silent install,
+          # and -Wait would then wait for the app forever.
+          $p = Start-Process -FilePath "$env:TEMP\setup-1.0.52.exe" -ArgumentList '/S' -PassThru
+          $exe = Join-Path $inst 'bplus-share.exe'
+          for ($i = 0; $i -lt 120 -and -not (Test-Path $exe); $i++) { Start-Sleep -Seconds 2 }
+          if (-not (Test-Path $exe)) { throw 'installer did not produce bplus-share.exe' }
+          Get-Process bplus-share -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "installer exit: $($p.ExitCode)"
           Get-ChildItem $inst -Filter *.exe | Select-Object Name, Length | Format-Table | Out-String | Write-Host
           $v = (Get-Item (Join-Path $inst 'bplus-share.exe')).VersionInfo.ProductVersion
           Write-Host "installed product version: $v"
