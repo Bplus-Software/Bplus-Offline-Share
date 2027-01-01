@@ -74,6 +74,11 @@ public class TransferService extends Service {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         else startForeground(1, n);
         if(!bound){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return;}
+        // 1.0.54: no prompts - the service keeps the radio and the CPU up for itself
+        // while it is the one that has to be reachable, and a job puts it back if
+        // the process is killed.
+        KeepAlive.holdWifi(this);
+        KeepAlive.schedule(this);
         startServer();
         startAutosendWatcher();
         Outbox.start();Unpair.start();LocalGroups.start();PeerRediscovery.start(this);
@@ -109,6 +114,7 @@ public class TransferService extends Service {
         main.removeCallbacksAndMessages(null);autoPool.shutdownNow();JSONArray ap=Store.peers();for(int n=0;n<ap.length();n++){JSONObject p=ap.optJSONObject(n);if(p!=null)Net.cancelAuto(p.optString("id"));}
         try { if (server != null) server.close(); } catch (Exception ignored) {}
         Outbox.stop();PeerRediscovery.stop();
+        KeepAlive.cpuOff();KeepAlive.releaseWifi();
         pool.shutdownNow();stopForeground(STOP_FOREGROUND_REMOVE);self = null;
         super.onDestroy();
     }
@@ -128,6 +134,7 @@ public class TransferService extends Service {
     }
 
     private void handle(Socket s) {
+        KeepAlive.cpuOn(this);
         try {
             s.setSoTimeout(30000);
             InputStream in = new BufferedInputStream(s.getInputStream());
@@ -266,6 +273,7 @@ public class TransferService extends Service {
         } catch (Exception ignored) {
         } finally {
             try { s.close(); } catch (Exception ignored) {}
+            KeepAlive.cpuOff();
         }
     }
 

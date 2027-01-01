@@ -19,11 +19,11 @@ import android.os.PowerManager;
  * the process is frozen - which is exactly what he saw: "ready to receive"
  * showing, and a file only going through after he opened the app.
  *
- * This asks the system once for that exemption, and gives a row in Settings to
- * ask again or to check the current state.
+ * 1.0.54 (Basem): nothing asks on its own any more - the system dialog needs his
+ * tap and he asked for no message. Settings keeps a row that opens it by hand and
+ * shows the current state.
  */
 public final class Background {
-    private static final String ASKED = "bgExemptionAsked";
 
     private Background() {}
 
@@ -54,17 +54,5 @@ public final class Background {
         }
     }
 
-    /** Asked once, after the app has been opened, with the reason in plain words. */
-    public static void promptOnce(final Activity a) {
-        try {
-            if (exempt(a) || Store.get(ASKED, "0").equals("1")) return;
-            Store.set(ASKED, "1");
-            new AppDialog(a)
-                    .setTitle(a.getString(R.string.bg_title))
-                    .setMessage(a.getString(R.string.bg_ask))
-                    .setPositiveButton(a.getString(R.string.bg_allow), (d, w) -> request(a))
-                    .setNegativeButton(a.getString(R.string.cancel), null)
-                    .show();
-        } catch (Throwable ignored) {}
-    }
+
 }

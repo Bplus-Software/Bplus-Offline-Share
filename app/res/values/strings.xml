@@ -477,8 +477,6 @@
     <string name="batch_session_ended">Transfer session ended</string>
     <string name="batch_sender_confirmation">Check the receiving device to confirm which files were saved.</string>
     <string name="bg_title">Receiving while the app is closed</string>
-    <string name="bg_ask">The phone freezes apps in the background unless it is told not to. Allow B+ Offline Share to work without battery restrictions so files sent from the computer arrive while the app is closed.</string>
-    <string name="bg_allow">Allow</string>
     <string name="bg_note">The phone can freeze the app in the background. Allow it to work without battery restrictions so files arrive while the app is closed.</string>
     <string name="bg_on">Allowed</string>
     <string name="bg_off">Not allowed</string>
