@@ -67,7 +67,8 @@ jobs:
           name: small-update-logs
           path: |
             ${{ runner.temp }}/share-small-update/updates/swap.log
-            ${{ env.APPDATA }}/**/update.log
+            ${{ env.APPDATA }}/bplus-share/update.log
+            ${{ env.APPDATA }}/bplus-share/startup.log
           if-no-files-found: ignore
           retention-days: 5
 

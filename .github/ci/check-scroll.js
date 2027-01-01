@@ -3,7 +3,6 @@
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const http = require('node:http');
-const WebSocket = require('ws');
 
 const inst = path.join(process.env.LOCALAPPDATA, 'Programs', 'Bplus Software', 'B+ Offline Share');
 const exe = path.join(inst, 'bplus-share.exe');
@@ -20,11 +19,12 @@ const get = url => new Promise((res, rej) => { http.get(url, r => { let b = ''; 
     try { const list = JSON.parse(await get('http://127.0.0.1:' + PORT + '/json/list')); target = (list || []).find(t => t.type === 'page'); } catch (e) {}
   }
   if (!target) { console.log('FAIL: no devtools page target'); child.kill(); process.exit(1); }
+  // Node 22 has a global WebSocket, so this needs no npm install at all.
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   const pending = new Map(); let id = 0;
-  ws.on('message', m => { const d = JSON.parse(m.toString()); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } });
+  ws.addEventListener('message', ev => { const d = JSON.parse(ev.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } });
   const send = (method, params) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
-  await new Promise(r => ws.on('open', r));
+  await new Promise(r => ws.addEventListener('open', r, { once: true }));
   const evaluate = async expr => {
     const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
     if (r.result && r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300));

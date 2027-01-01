@@ -34,7 +34,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Run the asar CLI with node directly: going through npx with a shell splits the
 // install path at its spaces on Windows. @electron/asar 4 ships an ESM CLI
 // (bin/asar.mjs) and needs Node 22+, so the workflow sets that up.
-const ASAR_CLI = require.resolve('@electron/asar/package.json').replace(/package\.json$/, 'bin/asar.mjs');
+// Resolve the CLI from the library path (the package does not export ./package.json).
+const ASAR_CLI = path.join(path.dirname(path.dirname(require.resolve('@electron/asar'))), 'bin', 'asar.mjs');
 
 function pack(src, dest) {
   const r = spawnSync(process.execPath, [ASAR_CLI, 'pack', src, dest], { stdio: 'inherit' });
